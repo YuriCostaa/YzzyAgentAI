@@ -5,11 +5,13 @@ roteamento por cota, failover e economia de contexto. Sem proxy, sem credenciais
 
 ## Instalar / remover
 ```powershell
-npm test                    # 46 testes, agy falso (0 cota)
+npm test                    # suíte completa com agy falso (0 cota)
 npm run install:claude      # backup de ~/.claude/settings.json + plugin yzzy@yzzy-local (escopo usuário) + statusLine se ausente
 npm run uninstall:claude
 ```
 Reinicie o Claude Code. Teste: `/yzzy:status`, `/yzzy:route "onde fica X"`.
+
+Máquina nova: pré-requisitos, conferência do plano, atualização e aliases estão em [CLAUDE.md](../CLAUDE.md). Num clone novo, basta pedir ao Claude Code "instale o yzzy".
 
 ## Como funciona
 - **Hooks** (somam-se aos seus): SessionStart injeta a política + cota (~150 tok); UserPromptSubmit classifica localmente (0 token) e injeta uma dica curta. Nunca bloqueia.
