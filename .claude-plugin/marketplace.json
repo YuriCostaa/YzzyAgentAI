@@ -1,0 +1,11 @@
+{
+  "name": "yzzy-local",
+  "owner": { "name": "yzzy (local)" },
+  "plugins": [
+    {
+      "name": "yzzy",
+      "source": "./plugin/yzzy",
+      "description": "Orquestrador Claude Code + Antigravity (agy) com roteamento por cota."
+    }
+  ]
+}

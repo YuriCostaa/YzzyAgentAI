@@ -2,6 +2,7 @@
 // Servidor MCP "yzzy" (stdio, JSON-RPC 2.0, sem dependências). Logs só no stderr.
 import { createInterface } from 'node:readline';
 import { join } from 'node:path';
+import { statSync } from 'node:fs';
 import { loadConfig, dataDir, setActiveProfile } from '../config.ts';
 import { Ledger } from '../ledger.ts';
 import { probeCached } from '../probe.ts';
@@ -32,10 +33,25 @@ async function reloadDeps(): Promise<Deps> {
   return d;
 }
 
+/** Assinatura dos arquivos de config: editar config/*.json ou trocar perfil pelo terminal vale na próxima chamada. */
+let cfgStamp = '';
+function configStamp(dir: string): string {
+  return ['catalog.json', 'profiles.json', 'policy.json'].map((f) => { try { return statSync(join(dir, f)).mtimeMs; } catch { return 0; } }).join('|');
+}
+
 const inflight = new Map<string | number, AbortController>();
 
 async function callTool(name: string, args: any, id: string | number, progressToken?: string | number): Promise<ToolOut> {
   let d = await deps();
+  const stamp = configStamp(process.env.YZZY_CONFIG_DIR ?? join(d.cfg.home, 'config'));
+  if (cfgStamp && stamp !== cfgStamp) {
+    try {
+      d = await reloadDeps();
+    } catch (e: any) {
+      log(`config inválida, mantendo a anterior: ${e?.message ?? e}`);
+    }
+  }
+  cfgStamp = stamp;
   const ctl = new AbortController();
   inflight.set(id, ctl);
   let tick = 0;
