@@ -51,6 +51,7 @@ export function renderPlugin(): string {
     hooks: {
       SessionStart: [{ matcher: 'startup|resume|compact', hooks: [hook('session-start.ts', 10)] }],
       UserPromptSubmit: [{ hooks: [hook('prompt-hint.ts', 5)] }],
+      PreToolUse: [{ matcher: 'Agent|Task|Grep|Glob|Read|WebSearch|WebFetch', hooks: [hook('pre-tool-guard.ts', 5)] }],
     },
   }, null, 2));
   return OUT;

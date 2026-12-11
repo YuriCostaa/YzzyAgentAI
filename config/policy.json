@@ -139,8 +139,7 @@
         "low": "medium",
         "mid": "medium",
         "high": "heavy"
-      },
-      "prefer": "claude"
+      }
     },
     "implement": {
       "mode": "write",
@@ -198,9 +197,18 @@
     "why": "envolve segredo/deploy/ação irreversível: fica no Claude"
   },
   "hints": {
-    "mode": "hint",
-    "minPromptChars": 25,
-    "maxChars": 320
+    "mode": "strict",
+    "minPromptChars": 12,
+    "maxChars": 480
+  },
+  "guard": {
+    "enabled": true,
+    "windowSec": 120,
+    "nudgeAfterReads": 3,
+    "blockReadsWhenBusyAfter": 4,
+    "maxVerifyReadLines": 120,
+    "blockNativeAgent": true,
+    "blockWebTools": true
   },
   "outputBudget": {
     "maxReturnChars": 6000,

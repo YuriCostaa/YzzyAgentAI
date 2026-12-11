@@ -140,6 +140,15 @@ export interface Policy {
   categories: Record<Category, { mode: Mode; tiers: Record<Bucket, Tier> & { trivial?: Tier }; prefer?: Provider }>;
   neverDelegate: { re: string; why: string };
   hints: { mode: 'off' | 'hint' | 'strict'; minPromptChars: number; maxChars: number };
+  guard?: {
+    enabled: boolean;
+    windowSec: number;
+    nudgeAfterReads: number;
+    blockReadsWhenBusyAfter: number;
+    maxVerifyReadLines: number;
+    blockNativeAgent: boolean;
+    blockWebTools: boolean;
+  };
   outputBudget: { maxReturnChars: number; headRatio: number; charsPerToken: number };
   limits: { maxRetries: number; maxEscalations: number; planMinComplexity: number };
   timeoutMinutes: { run: number; verify: number };

@@ -20,9 +20,10 @@ const { redact, truncateHeadTail, render, estimateSaved, buildBrief } = await im
 const { fingerprint, createWorktree, worktreeDiff, applyPatch, removeWorktree, protectedTouched, git } = await import('../src/git.ts');
 const { Ledger } = await import('../src/ledger.ts');
 const { delegate, jobAction, route, decideDelegation, stepSpecForId } = await import('../src/service.ts');
-const { modelArg, cmpVersion } = await import('../src/router.ts');
+const { modelArg, cmpVersion, resolveChain, chainForTier } = await import('../src/router.ts');
 const { hintFor } = await import('../src/hooks/prompt-hint.ts');
 const { sessionContext } = await import('../src/hooks/session-start.ts');
+const { evaluateToolGuard } = await import('../src/hooks/pre-tool-guard.ts');
 const { parseAgyModels } = await import('../src/probe.ts');
 
 after(() => {
@@ -153,16 +154,27 @@ test('modelos extras do Pro: ids sem esforço e Claude via agy resolvem; follow_
   assert.equal(stepSpecForId('claude-sonnet-5-5-high', pro), 'agy:sonnet:high');
   assert.equal(stepSpecForId('gemini-4-neon-xhigh', pro), 'agy:neon:xhigh');
   assert.equal(stepSpecForId('modelo-desconhecido', pro), undefined);
-  // @aliases forçam o modelo; a cadeia automática não os usa
+  // @aliases forçam o modelo; orchestrators ficam fora das cadeias automáticas, enquanto agy:sonnet/agy:opus entram no perfil pro (e nunca no plus)
   const d = { cfg: pro, ledger: new Ledger(':memory:'), avail: av, adapters: {} };
   for (const [a, key] of [['agy-sonnet', 'agy:sonnet'], ['agy-opus', 'agy:opus'], ['orchestrator', 'agy:pro-orchestrator'], ['argon', 'agy:pro-argon'], ['pro-neon', 'agy:pro-neon']]) {
     const dec = decideDelegation({ task: `@${a} revise o diff` }, d as any, new Map());
     assert.equal(dec.usable[0]?.key, key, a);
   }
-  const extras = ['agy:sonnet', 'agy:opus', 'agy:pro-orchestrator', 'agy:pro-neon', 'agy:pro-argon'];
+  const manualOnly = ['agy:pro-orchestrator', 'agy:pro-neon', 'agy:pro-argon'];
   for (const p of [pro, loadConfig({ profile: 'plus' })])
     for (const specs of [...Object.values(p.catalog.tiers), ...Object.values(p.profile.tierOverrides ?? {})])
-      assert.ok(!specs.some((s: string) => extras.some((k) => s.startsWith(`${k}:`))), 'extras fora das cadeias automáticas');
+      assert.ok(!specs.some((s: string) => manualOnly.some((k) => s.startsWith(`${k}:`))), 'orchestrators fora das cadeias automáticas');
+  assert.ok(pro.profile.tierOverrides.heavy?.includes('agy:opus:high'));
+  assert.ok(pro.profile.tierOverrides.medium?.includes('agy:sonnet:medium'));
+  // heavy no pro usa agy:opus → failover para agy:carbon se cota 3p acabar → só então claude:opus
+  const avFull = { ...av, agyModels: new Set([...ids, 'gemini-4-carbon-high']) } as any;
+  const dHeavy = { cfg: pro, ledger: new Ledger(':memory:'), avail: avFull, adapters: {} };
+  assert.equal(decideDelegation({ task: 'planeje a arquitetura completa do sistema' }, dHeavy as any, new Map()).usable[0]?.key, 'agy:opus');
+  dHeavy.ledger.setCooldown('agy:third-party', 60, 'cota 3p');
+  assert.equal(decideDelegation({ task: 'planeje a arquitetura completa do sistema' }, dHeavy as any, new Map()).usable[0]?.key, 'agy:carbon');
+  dHeavy.ledger.setCooldown('agy:gemini', 60, 'cota gemini');
+  assert.equal(decideDelegation({ task: 'planeje a arquitetura completa do sistema' }, dHeavy as any, new Map()).usable[0]?.key, 'claude:opus');
+  dHeavy.ledger.close();
   d.ledger.close();
 });
 
@@ -195,10 +207,14 @@ test('statusline grava a cota do Claude e o roteador passa a preferir o agy', ()
   const l = new Ledger(':memory:');
   recordClaudeRateLimits({ rate_limits: { five_hour: { used_percentage: 95, resets_at: 1 }, seven_day: { used_percentage: 40 } } }, l);
   assert.ok(Math.abs(l.quota().get('claude:sub')!.remaining - 0.05) < 1e-9);
-  const d = { cfg: loadConfig(), ledger: l, avail, adapters: {} };
+  const c = loadConfig({ profile: 'plus' });
+  const d = { cfg: c, ledger: l, avail, adapters: {} };
   const dec = decideDelegation({ task: 'crie um componente de tela de login com css' }, d as any, l.quota());
   assert.equal(dec.category, 'ui');
-  assert.equal(dec.usable[0].provider, 'agy'); // UI prefere Claude, mas o Claude está no limite
+  assert.equal(dec.usable[0].provider, 'agy');
+  // mesmo com prefer='claude' explícito, Claude perto do limite inverte a prioridade para agy
+  const flipped = resolveChain(chainForTier('medium', c), { cfg: c, avail, cooling: new Map(), quota: l.quota(), tier: 'medium' }, { prefer: 'claude' });
+  assert.equal(flipped.usable[0].provider, 'agy');
   l.close();
 });
 
@@ -380,7 +396,7 @@ test('route: dry-run explica destino e descartes; tarefas com segredo ficam no C
   assert.match(s.text, /fica no Claude/);
 });
 
-test('hooks: dica curta para busca; nada para prompt curto/slash; política na sessão', () => {
+test('hooks: dica curta para busca; nada para prompt curto/slash; política na sessão e modo conservação', () => {
   const d = { cfg: loadConfig({ profile: 'plus' }), ledger: new Ledger(':memory:'), avail, adapters: {} };
   const h = hintFor('procure onde o ledger grava os cooldowns em todos os arquivos', d as any);
   assert.match(h, /yzzy_delegate kind=/);
@@ -389,6 +405,54 @@ test('hooks: dica curta para busca; nada para prompt curto/slash; política na s
   assert.equal(hintFor('/yzzy:status agora por favor', d as any), '');
   assert.match(hintFor('refatore todo o sistema de autenticação com nova arquitetura', d as any), /Opus/);
   assert.match(sessionContext(d as any), /perfil plus/);
+  // cota Claude baixa ativa alerta de conservação
+  d.ledger.setQuota('claude:sub', 0.1, null);
+  assert.match(sessionContext(d as any), /MODO CONSERVAÇÃO CLAUDE/);
+  assert.match(hintFor('procure onde o ledger grava os cooldowns em todos os arquivos', d as any), /COTA CLAUDE BAIXA/);
+  d.ledger.close();
+});
+
+test('hook PreToolUse: bloqueia Agent/Web quando agy tem cota; libera Read curto; freia rajada no modo conservação; libera tudo se agy acabar', () => {
+  const l = new Ledger(':memory:');
+  l.setQuota('agy:gemini', 0.9, null);
+  l.setQuota('claude:sub', 0.8, null); // Claude folgado
+  const d = { cfg: loadConfig({ profile: 'plus' }), ledger: l, avail, adapters: {} };
+
+  // 1) Subagente nativo bloqueado enquanto agy tem cota (exceto segredo/deploy)
+  const ag = evaluateToolGuard({ session_id: 's1', tool_name: 'Agent', tool_input: { subagent_type: 'Explore', prompt: 'procure rotas' } }, d as any, 1000);
+  assert.equal(ag?.permissionDecision, 'deny');
+  assert.match(ag?.permissionDecisionReason ?? '', /yzzy_delegate/);
+  const sec = evaluateToolGuard({ session_id: 's1', tool_name: 'Agent', tool_input: { prompt: 'rotacione a senha de produção' } }, d as any, 1000);
+  assert.equal(sec, null);
+
+  // 2) WebSearch bloqueado em modo strict
+  const web = evaluateToolGuard({ session_id: 's1', tool_name: 'WebSearch', tool_input: { query: 'node 24' } }, d as any, 1000);
+  assert.equal(web?.permissionDecision, 'deny');
+
+  // 3) Read pontual (limit <= 120) sempre liberado e não entra na conta
+  for (let i = 0; i < 6; i++) {
+    assert.equal(evaluateToolGuard({ session_id: 's1', tool_name: 'Read', tool_input: { file_path: 'a.ts', limit: 80 } }, d as any, 2000 + i), null);
+  }
+
+  // 4) Rajada de varredura: 3 primeiras passam, 4ª dá aviso quando Claude está folgado
+  assert.equal(evaluateToolGuard({ session_id: 's1', tool_name: 'Grep', tool_input: { pattern: 'x' } }, d as any, 3000), null);
+  assert.equal(evaluateToolGuard({ session_id: 's1', tool_name: 'Glob', tool_input: { pattern: '*.ts' } }, d as any, 3100), null);
+  assert.equal(evaluateToolGuard({ session_id: 's1', tool_name: 'Read', tool_input: { file_path: 'big.ts' } }, d as any, 3200), null);
+  const nudge = evaluateToolGuard({ session_id: 's1', tool_name: 'Grep', tool_input: { pattern: 'y' } }, d as any, 3300);
+  assert.equal(nudge?.permissionDecision, undefined);
+  assert.match(nudge?.additionalContext ?? '', /yzzy_delegate/);
+
+  // 5) Quando Claude entra em conservação (<= 30% livre no plus), 5ª varredura é bloqueada
+  l.setQuota('claude:sub', 0.2, null);
+  const blocked = evaluateToolGuard({ session_id: 's1', tool_name: 'Grep', tool_input: { pattern: 'z' } }, d as any, 3400);
+  assert.equal(blocked?.permissionDecision, 'deny');
+  assert.match(blocked?.permissionDecisionReason ?? '', /conservação/);
+
+  // 6) Se o agy ficar em pausa / sem cota, tudo volta a liberar automaticamente (sem deadlock com fallback_claude)
+  l.setCooldown('agy:gemini', 60, 'esgotado');
+  assert.equal(evaluateToolGuard({ session_id: 's1', tool_name: 'Agent', tool_input: { subagent_type: 'yzzy:scout', prompt: 'procure rotas' } }, d as any, 3500), null);
+  assert.equal(evaluateToolGuard({ session_id: 's1', tool_name: 'Grep', tool_input: { pattern: 'z' } }, d as any, 3600), null);
+  l.close();
 });
 
 // ---------------- protocolo MCP (processo real do servidor) ----------------

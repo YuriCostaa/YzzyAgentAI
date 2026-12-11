@@ -1,5 +1,5 @@
-// Hook UserPromptSubmit: classificador local (0 token) → dica curta para o Opus. Nunca bloqueia.
-import { readStdin, hookDeps, emit } from './common.ts';
+// Hook UserPromptSubmit: classificador local (0 token) → diretiva curta para o maestro. Nunca bloqueia.
+import { readStdin, hookDeps, emit, quotaSnap } from './common.ts';
 import { decideDelegation } from '../service.ts';
 import { claudeFallbackFor, label, modelArg } from '../router.ts';
 import type { Deps } from '../service.ts';
@@ -14,19 +14,22 @@ export function hintFor(prompt: string, d: Deps): string {
   const dec = decideDelegation({ task: p }, d, d.ledger.quota());
   if (dec.never) return `[yzzy] ${dec.never}.`;
   const head = dec.usable[0];
-  const q = d.ledger.quota().get('agy:gemini');
-  const quota = q ? ` · cota agy ${Math.round(q.remaining * 100)}%` : '';
+  const snap = quotaSnap(d);
+  const strict = pol.hints.mode === 'strict' || snap.busy;
+  const warn = snap.busy ? ' ⚠ COTA CLAUDE BAIXA:' : '';
   let msg: string;
   if (head && head.provider !== 'claude') {
-    msg = `[yzzy] ${dec.category}/${dec.tier} (regra ${dec.policyId}) → se for subtarefa delimitada, delegue com yzzy_delegate kind=${dec.category}${dec.mode === 'write' ? ' mode=write' : ''} (${modelArg(head, d.cfg, d.avail)})${quota}. Tarefa minúscula ou que depende desta conversa: faça direto.`;
+    const call = `yzzy_delegate kind=${dec.category}${dec.mode === 'write' ? ' mode=write' : ''} (${modelArg(head, d.cfg, d.avail)})`;
+    msg = strict
+      ? `[yzzy]${warn} ${dec.category}/${dec.tier} → DELEGUE primeiro com ${call} · ${snap.text}. Não varra arquivos nem implemente blocos inteiros direto no Claude; mande brief autocontido e só revise digest/patch.`
+      : `[yzzy] ${dec.category}/${dec.tier} (regra ${dec.policyId}) → delegue com ${call} · ${snap.text}. Só faça direto se for ajuste trivial de 1-2 linhas.`;
   } else if (dec.tier === 'heavy') {
-    msg = `[yzzy] ${dec.category}/heavy → mantenha no Opus; partes mecânicas (varreduras, boilerplate) podem ir para yzzy_delegate${quota}.`;
+    msg = `[yzzy]${warn} ${dec.category}/heavy → planeje/decida no Opus, mas delegue varreduras, leituras amplas e subtarefas mecânicas com yzzy_delegate · ${snap.text}.`;
   } else {
     const fb = claudeFallbackFor(dec.tier, d.cfg);
     const why = dec.skipped[0] ? ` (${label(dec.skipped[0].step)}: ${dec.skipped[0].reason})` : '';
     msg = `[yzzy] ${dec.category}/${dec.tier} → use o subagente ${fb.subagent} (model ${fb.alias}) para a parte pesada${why}.`;
   }
-  if (pol.hints.mode === 'strict') msg += ' Política estrita: não faça varreduras/buscas extensas no contexto principal.';
   return msg.slice(0, pol.hints.maxChars);
 }
 
