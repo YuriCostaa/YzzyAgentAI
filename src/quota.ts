@@ -7,6 +7,16 @@ export interface UsageGroup {
   buckets: Array<{ id: string; window: string; remaining: number; resetAt?: string; description?: string }>;
 }
 
+/** Reset vazio, zero ou epoch (ex.: 1970-01-01, que o agy devolve sem dado) vira ausente. */
+export function validReset(r: unknown): string | undefined {
+  if (r == null) return undefined;
+  const s = String(r).trim();
+  if (!s) return undefined;
+  const n = Number(s);
+  const dt = Number.isFinite(n) ? new Date(n < 1e12 ? n * 1000 : n) : new Date(s);
+  return Number.isNaN(dt.getTime()) || dt.getUTCFullYear() < 2000 ? undefined : s;
+}
+
 /** Interpreta `agy usage --json` (formato do 1.5.22+; testado no 1.5.25). Aceita também a linha de texto tabulada. */
 export function parseAgyUsage(out: string): UsageGroup[] {
   const s = out.trim().replace(/^﻿/, '');
@@ -22,7 +32,7 @@ export function parseAgyUsage(out: string): UsageGroup[] {
             id: String(b.id ?? b.name),
             window: String(b.window ?? ''),
             remaining: Number(b.remaining_fraction ?? 0),
-            resetAt: b.reset_time,
+            resetAt: validReset(b.reset_time),
             description: b.description,
           })),
         }));
@@ -37,7 +47,7 @@ export function parseAgyUsage(out: string): UsageGroup[] {
     const m = p?.match(/(\d+(?:\.\d+)?)%/);
     if (!name || !m) continue;
     const g = groups.get(name) ?? { name, buckets: [] };
-    g.buckets.push({ id: bucket, window: /week/i.test(bucket) ? 'weekly' : '', remaining: Number(m[1]) / 100, resetAt: reset?.trim() });
+    g.buckets.push({ id: bucket, window: /week/i.test(bucket) ? 'weekly' : '', remaining: Number(m[1]) / 100, resetAt: validReset(reset) });
     groups.set(name, g);
   }
   return [...groups.values()];

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { classify, parseOverride } from '../src/classifier.ts';
-import { chainForTier, resolveChain, bucketOf } from '../src/router.ts';
+import { chainForTier, resolveChain, bucketOf, tierFor } from '../src/router.ts';
 import { newAcc, parseClaudeLine } from '../src/adapters/claude.ts';
 import { newAgyAcc, parseAgyLine } from '../src/adapters/agy.ts';
 import { Ledger } from '../src/ledger.ts';
@@ -28,6 +28,20 @@ test('classificador: categorias e complexidade (regras do policy.json)', () => {
   assert.equal(classify('pesquise na web a última versão do node', P()).category, 'web');
 });
 
+test('roteamento: edição trivial (typo/rename) vai para light; implementação normal continua medium', () => {
+  for (const p of ['plus', 'pro']) {
+    const c = cfg(p);
+    const triv = classify('renomeie essa variável (typo)', c.policy);
+    assert.deepEqual([triv.category, triv.complexity], ['implement', 1]);
+    assert.equal(tierFor(triv.category, triv.complexity, c), 'light', p);
+    const impl = classify('implemente o endpoint de cadastro com validação', c.policy);
+    assert.deepEqual([impl.category, impl.complexity], ['implement', 2]);
+    assert.equal(tierFor(impl.category, impl.complexity, c), 'medium', p);
+  }
+  // categoria sem 'trivial' mantém o comportamento antigo (complexidade 1 usa 'low')
+  assert.equal(tierFor('debug', 1, cfg()), cfg().policy.categories.debug.tiers.low);
+});
+
 test('override @modelo usa aliases do catálogo', () => {
   assert.deepEqual(parseOverride('@opus faça X', A()), { key: 'claude:opus', prompt: 'faça X' });
   assert.deepEqual(parseOverride('@hydrogen faça X', A()), { key: 'agy:hydrogen', prompt: 'faça X' });
@@ -48,8 +62,10 @@ test('perfil plus esconde Neon/Carbon; pro libera e prefere o Gemini forte no me
   const availPro = { ...avail, agyModels: new Set([...avail.agyModels!, 'gemini-4-neon-medium', 'gemini-4-carbon-high']) };
   const r2 = resolveChain(chainForTier('medium', pro), { cfg: pro, avail: availPro, cooling: new Map(), tier: 'medium' });
   assert.equal(r2.usable[0].key, 'agy:neon');
-  // sem o modelo listado no agy, o placeholder é descartado com motivo claro
-  const r3 = resolveChain(chainForTier('medium', pro), { cfg: pro, avail, cooling: new Map(), tier: 'medium' });
+  // sem o modelo listado no agy, um placeholder é descartado com motivo claro (catálogo clonado em memória)
+  const ph: Cfg = { ...pro, catalog: structuredClone(pro.catalog) };
+  ph.catalog.models['agy:neon'].placeholder = true;
+  const r3 = resolveChain(chainForTier('medium', ph), { cfg: ph, avail, cooling: new Map(), tier: 'medium' });
   assert.ok(r3.skipped.some((s) => s.step.key === 'agy:neon' && /placeholder/.test(s.reason)));
   assert.equal(r3.usable[0].key, 'agy:hydrogen');
 });

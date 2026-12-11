@@ -137,7 +137,7 @@ export interface Policy {
     modifiers: Array<{ id: string; re: string; delta: number; why: string; risk?: 'high' }>;
     longPromptChars: number;
   };
-  categories: Record<Category, { mode: Mode; tiers: Record<Bucket, Tier>; prefer?: Provider }>;
+  categories: Record<Category, { mode: Mode; tiers: Record<Bucket, Tier> & { trivial?: Tier }; prefer?: Provider }>;
   neverDelegate: { re: string; why: string };
   hints: { mode: 'off' | 'hint' | 'strict'; minPromptChars: number; maxChars: number };
   outputBudget: { maxReturnChars: number; headRatio: number; charsPerToken: number };

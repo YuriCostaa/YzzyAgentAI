@@ -7,6 +7,8 @@ export function bucketOf(complexity: number): Bucket {
 export function tierFor(category: Category, complexity: number, cfg: Cfg): Tier {
   const def = cfg.policy.categories[category];
   if (!def) throw new Error(`categoria sem política: ${category}`);
+  // 'trivial' (opcional) separa complexidade 1 (typo/rename) do resto do bucket low
+  if (complexity <= 1 && def.tiers.trivial) return def.tiers.trivial;
   return def.tiers[bucketOf(complexity)];
 }
 
