@@ -409,3 +409,34 @@ test('git: fingerprint lança se o git falha e funciona em repo sem commits', as
   writeFileSync(join(unborn, 'x.txt'), 'x');
   assert.notEqual(await fingerprint(unborn), f0);
 });
+
+test('git: patch preserva CRLF e aplica limpo; fingerprint vê não rastreado com espaço no nome', async () => {
+  const repo = mkRepo('repo-crlf');
+  writeFileSync(join(repo, 'w.txt'), 'linha1\r\nlinha2\r\n');
+  spawnSync('git', ['add', '-A'], { cwd: repo });
+  spawnSync('git', ['commit', '-qm', 'crlf'], { cwd: repo });
+  const wt = join(TMP, 'wt-crlf');
+  const { base } = await createWorktree(repo, wt);
+  writeFileSync(join(wt, 'w.txt'), 'linha1\r\nnova\r\nlinha2\r\n');
+  const p = join(TMP, 'crlf.patch');
+  await worktreeDiff(wt, base, p);
+  assert.ok(readFileSync(p).includes(Buffer.from('+nova\r\n')), 'CR preservado no patch');
+  const r = await applyPatch(repo, p);
+  assert.ok(r.ok && !/3way/.test(r.message), r.message);
+  assert.equal(readFileSync(join(repo, 'w.txt'), 'utf8'), 'linha1\r\nnova\r\nlinha2\r\n');
+  await removeWorktree(repo, wt);
+
+  writeFileSync(join(repo, 'notas de teste.md'), 'a');
+  const f0 = await fingerprint(repo);
+  writeFileSync(join(repo, 'notas de teste.md'), 'bbbb');
+  assert.notEqual(await fingerprint(repo), f0);
+});
+
+test('delegate: cancelar mantém status cancelled (não vira done/error depois)', withFake({ FAKE_AGY: 'slow', FAKE_AGY_SLOW_MS: '4000' }, async () => {
+  const d = mkDeps();
+  const out = await delegate({ task: 'onde fica o parser?', cwd: mkRepo('repo-cancel'), wait_s: 1 }, d as any);
+  assert.equal(out.data.status, 'running');
+  await jobAction({ job_id: out.data.job_id, action: 'cancel' }, d as any);
+  const w = await jobAction({ job_id: out.data.job_id, action: 'wait', wait_s: 15 }, d as any);
+  assert.equal(d.ledger.job(out.data.job_id)!.status, 'cancelled', w.text);
+}));

@@ -1,5 +1,5 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import type { Adapter, Availability, Category, Cfg, Mode, Provider, QuotaInfo, RunResult, Step, Tier } from './types.ts';
 import type { JobRow, Ledger } from './ledger.ts';
@@ -235,7 +235,13 @@ async function runJob(a: JobArgs): Promise<ToolOut> {
       job.base = wt.base;
       if (wt.note) a.notes.push(wt.note);
     }
-    runCwd = join(job.worktree, relative(a.repo, a.cwd));
+    runCwd = job.worktree;
+    try {
+      const rel = relative(realpathSync.native(a.repo), realpathSync.native(a.cwd));
+      if (rel && !rel.startsWith('..') && !isAbsolute(rel)) runCwd = join(job.worktree, rel);
+    } catch {
+      /* caminho não resolvível: fica na raiz do worktree (nunca fora dele) */
+    }
     ledger.upsertJob(job);
   } else if (a.repo) {
     try {
@@ -320,10 +326,17 @@ async function runJob(a: JobArgs): Promise<ToolOut> {
   }
   let diffInfo: { files: string[]; stat: string; bytes: number } | null = null;
   let touched: string[] = [];
+  let diffFailed = false;
   if (a.mode === 'write' && job.worktree && job.base) {
-    diffInfo = await worktreeDiff(job.worktree, job.base, join(runsDir(cfg), `${id}.patch`));
-    touched = protectedTouched(diffInfo.files, pol.protectedPaths);
+    try {
+      diffInfo = await worktreeDiff(job.worktree, job.base, join(runsDir(cfg), `${id}.patch`));
+      touched = protectedTouched(diffInfo.files, pol.protectedPaths);
+    } catch (e: any) {
+      diffFailed = true; // NÃO descartar o worktree: o trabalho do agy pode estar lá
+      a.notes.push(`não foi possível gerar o diff do worktree (${e?.message ?? e}); confira manualmente: git -C "${job.worktree}" status`);
+    }
   }
+  const cancelled = a.ctl.signal.aborted;
 
   const full = [
     `# yzzy job ${id}`, `tarefa: ${redact(a.input.task).text}`, `decisão: ${JSON.stringify({ tier: dec.tier, categoria: dec.category, motivo: dec.policyId, razões: dec.reasons })}`,
@@ -347,8 +360,8 @@ async function runJob(a: JobArgs): Promise<ToolOut> {
           isError: true,
           data: { status: 'failed', job_id: id, kind: res.kind },
         };
-    if (job.worktree && a.repo && !(a.mode === 'write' && diffInfo?.files.length)) await removeWorktree(a.repo, job.worktree).catch(() => {});
-    ledger.upsertJob({ ...job, status: 'error', finished: Date.now(), conversation: res?.sessionId ?? null, result: out.text });
+    if (job.worktree && a.repo && !diffFailed && !(a.mode === 'write' && diffInfo?.files.length)) await removeWorktree(a.repo, job.worktree).catch(() => {});
+    ledger.upsertJob({ ...job, status: cancelled ? 'cancelled' : 'error', finished: Date.now(), conversation: res?.sessionId ?? null, result: out.text });
     return out;
   }
 
@@ -370,21 +383,31 @@ async function runJob(a: JobArgs): Promise<ToolOut> {
   trace(cfg, ledger, { type: 'result', job: id, model: header.modelo, saved, returnedChars: body.length, violation, files: diffInfo?.files });
 
   const consult = dec.category === 'consult';
-  const emptyWrite = a.mode === 'write' && !diffInfo?.files.length;
+  const emptyWrite = a.mode === 'write' && !diffFailed && !!diffInfo && !diffInfo.files.length;
   if (emptyWrite && job.worktree && a.repo) {
     // nada mudou: o worktree não serve para nada (e não há o que aplicar)
-    await removeWorktree(a.repo, job.worktree).catch(() => {});
-    job.worktree = null as any;
+    try {
+      await removeWorktree(a.repo, job.worktree);
+      job.worktree = null as any;
+    } catch (e: any) {
+      a.notes.push(`worktree vazio não pôde ser removido (${e?.message ?? e})`);
+    }
   }
   const instruction = emptyWrite
     ? `Nenhum arquivo foi alterado (worktree descartado). Use o digest; relatório completo: yzzy_job action=read job_id=${id}.`
+    : a.mode === 'write' && diffFailed
+    ? `O diff do worktree falhou: inspecione "${job.worktree}" com git status/diff antes de decidir. land não está disponível para este job.`
     : a.mode === 'write'
     ? `Revise o patch (yzzy_job action=read job_id=${id} part=patch, ou git -C "${job.worktree}" diff), rode os testes no worktree "${job.worktree}". Depois: yzzy_job action=land job_id=${id} (aplica na sua árvore SEM commit) ou action=discard. Para pedir ajustes: yzzy_job action=follow_up job_id=${id} message="...".`
     : consult
       ? `Compare com sua própria análise ponto a ponto. Se discordar, responda com yzzy_job action=follow_up job_id=${id} message="<sua crítica>". Convergiu quando stance=agreed e sem mudanças pendentes.`
       : `Use este digest; confira só os trechos citados antes de agir. Relatório completo: yzzy_job action=read job_id=${id}.`;
   const out: ToolOut = { text: render({ nonce: n, header, status: 'done', instruction, body }), data: { status: 'done', job_id: id, saved, files: diffInfo?.files, violation } };
-  ledger.upsertJob({ ...job, status: 'done', finished: Date.now(), conversation: res.sessionId ?? null, model: header.modelo, result: out.text });
+  if (cancelled) {
+    ledger.upsertJob({ ...job, status: 'cancelled', finished: Date.now(), conversation: res.sessionId ?? null, model: header.modelo, result: out.text });
+    return { ...out, data: { ...out.data, status: 'cancelled' } };
+  }
+  ledger.upsertJob({ ...job, status: diffFailed ? 'error' : 'done', finished: Date.now(), conversation: res.sessionId ?? null, model: header.modelo, result: out.text });
   return out;
 }
 
@@ -419,14 +442,21 @@ export async function jobAction(input: JobIn, d: Deps, opts: { signal?: AbortSig
       if (j.mode !== 'write' || !j.worktree || !j.repo) return { text: 'land só vale para jobs de escrita com worktree', isError: true, data: { status: 'error' } };
       if (j.status !== 'done') return { text: `job está ${j.status}; só é possível aplicar jobs concluídos`, isError: true, data: { status: 'error' } };
       const r = await applyPatch(j.repo, join(runsDir(d.cfg), `${j.id}.patch`));
+      let cleanup = '';
       if (r.ok) {
-        await removeWorktree(j.repo, j.worktree).catch(() => {});
+        await removeWorktree(j.repo, j.worktree).catch((e) => (cleanup = ` (aviso: worktree não removido: ${e?.message ?? e})`));
         d.ledger.upsertJob({ ...j, status: 'landed', finished: Date.now() });
       }
-      return { text: render({ nonce: n, header: { job: j.id }, status: r.ok ? 'landed' : 'conflict', instruction: r.ok ? `${r.message}. Rode os testes na árvore principal e revise com git diff antes de commitar.` : `${r.message}. O worktree foi mantido em "${j.worktree}" para resolver manualmente.` }), isError: !r.ok, data: { status: r.ok ? 'landed' : 'conflict' } };
+      return { text: render({ nonce: n, header: { job: j.id }, status: r.ok ? 'landed' : 'conflict', instruction: r.ok ? `${r.message}${cleanup}. Rode os testes na árvore principal e revise com git diff antes de commitar.` : `${r.message}. O worktree foi mantido em "${j.worktree}" para resolver manualmente.` }), isError: !r.ok, data: { status: r.ok ? 'landed' : 'conflict' } };
     }
     case 'discard': {
-      if (j.worktree && j.repo) await removeWorktree(j.repo, j.worktree).catch(() => {});
+      if (j.worktree && j.repo) {
+        try {
+          await removeWorktree(j.repo, j.worktree);
+        } catch (e: any) {
+          return { text: render({ nonce: n, header: { job: j.id }, status: 'error', instruction: `não consegui remover o worktree "${j.worktree}" (${e?.message ?? e}). Feche processos que usem a pasta e tente discard de novo.` }), isError: true, data: { status: 'error' } };
+        }
+      }
       d.ledger.upsertJob({ ...j, status: 'discarded', finished: Date.now() });
       return { text: render({ nonce: n, header: { job: j.id }, status: 'discarded', instruction: 'worktree removido; nada foi aplicado.' }), data: { status: 'discarded' } };
     }
