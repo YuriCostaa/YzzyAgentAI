@@ -1,68 +1,68 @@
-import type { Category, Classification } from './types.ts';
+import type { Category, Classification, Policy } from './types.ts';
 
-// Regras determinísticas (custo zero de token). Ordem importa: a primeira que casar vence.
-// \\b do JS é ASCII-only: 'está'/'não' quebravam. Usa lookarounds Unicode.
-const rx = (src: string) =>
+// \b do JS é ASCII-only ('está'/'não' quebravam): nas pontas vira lookaround Unicode.
+export const rx = (src: string) =>
   new RegExp(src.replace(/^\\b/, '(?<![\\p{L}\\p{N}_])').replace(/\\b$/, '(?![\\p{L}\\p{N}_])'), 'iu');
 
-const RULES: Array<{ cat: Category; re: RegExp; why: string }> = [
-  { cat: 'review', re: /\b(revis(e|ar|ão)|review|code.?review|audite|auditoria)\b/i, why: 'pede revisão' },
-  { cat: 'debug', re: /\b(bug|erro|error|exception|stack ?trace|n[ãa]o funciona|quebrou|falha|crash|debug|depur)/i, why: 'fala de erro/bug' },
-  { cat: 'plan', re: /\b(planej|plano|arquitet|projete|design de sistema|estrat[ée]gia|roadmap|decis[ãa]o t[ée]cnica|trade-?off)/i, why: 'pede planejamento/arquitetura' },
-  { cat: 'ui', re: /\b(ui|ux|interface|layout|tela|css|tailwind|componente visual|frontend|front-end|design|bot[ãa]o|tema)\b/i, why: 'trabalho de interface' },
-  { cat: 'docs', re: /\b(document(e|a[çc][ãa]o)|readme|coment[áa]rios?|docstring|changelog)\b/i, why: 'documentação' },
-  { cat: 'boilerplate', re: /\b(boilerplate|scaffold|esqueleto|template|teste.? unit[áa]rio|unit test|crie (um )?script|gere (um )?script)/i, why: 'boilerplate/testes/script' },
-  { cat: 'search', re: /\b(onde (est[áa]|fica)|encontre|procure|busque|liste|localize|find|grep|search|explique (o )?(c[óo]digo|arquivo)|o que faz)\b/i, why: 'busca/leitura' },
-  { cat: 'longcontext', re: /\b(todo o (projeto|reposit[óo]rio|c[óo]digo)|codebase inteira|repo inteiro|todos os arquivos|whole repo)\b/i, why: 'contexto muito grande' },
-];
+interface Compiled {
+  rules: Array<{ id: string; cat: Category; re: RegExp; why: string }>;
+  mods: Array<{ id: string; re: RegExp; delta: number; why: string; risk?: 'high' }>;
+  never: RegExp;
+}
+const cache = new WeakMap<Policy, Compiled>();
 
-const TRIVIAL0 = /\b(renomei|formate|formata[çc]|typo|erro de digita|ajuste (simples|r[áa]pido)|pequen[oa]|uma linha|trivial)/i;
-const HEAVY0 = /\b(refator|migra(r|[çc][ãa]o)|reescrev|arquitet|todo o (projeto|sistema)|sistema inteiro|performance|concorr[êe]ncia|seguran[çc]a|multi.?arquivo|end-to-end|do zero)/i;
-const RISKY0 = /\b(produ[çc][ãa]o|deploy|apague|delete|drop table|rm -rf|segredo|senha|token|pagamento|auth|credencia)/i;
-
-const TRIVIAL = rx(TRIVIAL0.source);
-const HEAVY = rx(HEAVY0.source);
-const RISKY = rx(RISKY0.source);
-for (const r of RULES) r.re = rx(r.re.source);
-
-export function classify(prompt: string): Classification {
-  const reasons: string[] = [];
-  let category: Category = 'implement';
-  const hit = RULES.find((r) => r.re.test(prompt));
-  if (hit) {
-    category = hit.cat;
-    reasons.push(hit.why);
-  } else {
-    reasons.push('sem regra específica: implementação padrão');
+function compiled(p: Policy): Compiled {
+  let c = cache.get(p);
+  if (!c) {
+    c = {
+      rules: p.classifier.rules.map((r) => ({ ...r, re: rx(r.re) })),
+      mods: p.classifier.modifiers.map((m) => ({ ...m, re: rx(m.re) })),
+      never: rx(p.neverDelegate.re),
+    };
+    cache.set(p, c);
   }
-
-  let c = ({ search: 1, boilerplate: 1, docs: 1, ui: 2, implement: 2, review: 3, debug: 3, plan: 3, longcontext: 3 } as Record<Category, number>)[category];
-  if (TRIVIAL.test(prompt)) {
-    c -= 1;
-    reasons.push('tarefa trivial (-1)');
-  }
-  if (HEAVY.test(prompt)) {
-    c += 1;
-    reasons.push('escopo pesado (+1)');
-  }
-  if (prompt.length > 1500) {
-    c += 1;
-    reasons.push('prompt longo (+1)');
-  }
-  const risk = RISKY.test(prompt) ? 'high' : 'low';
-  if (risk === 'high') {
-    c += 1;
-    reasons.push('risco alto (+1)');
-  }
-  const complexity = Math.min(5, Math.max(1, c)) as Classification['complexity'];
-  return { category, complexity, risk, reasons };
+  return c;
 }
 
-/** Sintaxe de override manual: "@opus faça X", "@haiku ...", "@hydrogen ...". */
-export function parseOverride(prompt: string): { key?: string; prompt: string } {
-  const m = prompt.match(/^@(haiku|sonnet|opus|fable|hydrogen|neon|carbon)\b\s*/i);
+/** Classificação determinística por regras do policy.json (custo zero de token). */
+export function classify(prompt: string, policy: Policy): Classification {
+  const c = compiled(policy);
+  const reasons: string[] = [];
+  let category: Category = policy.classifier.defaultCategory;
+  let policyId = 'default';
+  const hit = c.rules.find((r) => r.re.test(prompt));
+  if (hit) {
+    category = hit.cat;
+    policyId = hit.id;
+    reasons.push(hit.why);
+  } else reasons.push('sem regra específica: implementação padrão');
+
+  let cx = policy.classifier.baseComplexity[category] ?? 2;
+  let risk: 'low' | 'high' = 'low';
+  for (const m of c.mods) {
+    if (!m.re.test(prompt)) continue;
+    cx += m.delta;
+    reasons.push(m.why);
+    if (m.risk === 'high') risk = 'high';
+  }
+  if (prompt.length > policy.classifier.longPromptChars) {
+    cx += 1;
+    reasons.push('prompt longo (+1)');
+  }
+  const complexity = Math.min(5, Math.max(1, cx)) as Classification['complexity'];
+  return { category, complexity, risk, reasons, policyId };
+}
+
+/** Tarefa que nunca deve sair do Claude (segredos, deploy, ação irreversível). */
+export function neverDelegate(prompt: string, policy: Policy): string | null {
+  return compiled(policy).never.test(prompt) ? policy.neverDelegate.why : null;
+}
+
+/** Override manual no início do texto: "@<alias> faça X". Aliases vêm do catálogo. */
+export function parseOverride(prompt: string, aliases: Record<string, string>): { key?: string; prompt: string } {
+  const m = prompt.match(/^@([a-z][\w-]*)\b\s*/i);
   if (!m) return { prompt };
-  const name = m[1].toLowerCase();
-  const key = ['hydrogen', 'neon', 'carbon'].includes(name) ? `agy:${name}` : `claude:${name}`;
+  const key = aliases[m[1].toLowerCase()];
+  if (!key) return { prompt };
   return { key, prompt: prompt.slice(m[0].length) };
 }
