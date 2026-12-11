@@ -3,6 +3,8 @@
 O Opus planeja, decide e revisa; subtarefas delimitadas vão para o Gemini via `agy -p` (CLI oficial, autenticado), com
 roteamento por cota, failover e economia de contexto. Sem proxy, sem credenciais lidas, sem `--dangerously-skip-permissions`.
 
+**Requisitos:** Windows com PowerShell, Node.js 24+ (sem `npm install`, não há dependências), Claude Code logado na assinatura e Antigravity CLI (`agy`) logado com a conta Google.
+
 ## Instalar / remover
 ```powershell
 npm test                    # suíte completa com agy falso (0 cota)
@@ -11,7 +13,7 @@ npm run uninstall:claude
 ```
 Reinicie o Claude Code. Teste: `/yzzy:status`, `/yzzy:route "onde fica X"`.
 
-Máquina nova: pré-requisitos, conferência do plano, atualização e aliases estão em [CLAUDE.md](../CLAUDE.md). Num clone novo, basta pedir ao Claude Code "instale o yzzy".
+Máquina nova: pré-requisitos, conferência do plano, atualização e aliases estão em [CLAUDE.md](CLAUDE.md). Num clone novo, basta pedir ao Claude Code "instale o yzzy".
 
 ## Como funciona
 - **Hooks** (somam-se aos seus): SessionStart injeta a política + cota (~150 tok); UserPromptSubmit classifica localmente (0 token) e injeta uma dica curta. Nunca bloqueia.
@@ -38,4 +40,8 @@ npm run yzzy -- route "<tarefa>"  # para onde iria (0 token)
 ```
 "Poupado" é estimativa: tokens que o agy consumiu menos o que voltou ao contexto do Claude.
 
-Upgrade de plano: veja [UPGRADE-PRO.md](UPGRADE-PRO.md).
+Upgrade de plano: veja [docs/UPGRADE-PRO.md](docs/UPGRADE-PRO.md).
+
+## Licença
+
+MIT. Veja [LICENSE](LICENSE).

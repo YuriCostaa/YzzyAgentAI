@@ -1,7 +1,7 @@
 # yzzy: setup numa máquina nova (guia para o Claude Code)
 
 Este repositório é o **yzzy**, um roteador que junta o Claude Code (Opus planeja e revisa) com o Antigravity CLI
-(`agy`, modelos Gemini). Visão geral em [docs/README.md](docs/README.md).
+(`agy`, modelos Gemini). Visão geral em [README.md](README.md).
 
 Quando o usuário pedir para "instalar o yzzy" nesta máquina, siga os passos **na ordem**. Rode os comandos no
 PowerShell, a partir da raiz do repositório. Se um pré-requisito falhar, **pare** e explique ao usuário o que falta.
