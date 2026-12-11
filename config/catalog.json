@@ -1,0 +1,80 @@
+{
+  "_ajuda": "Catálogo ÚNICO de provedores, grupos de cota, modelos e prioridades. Nenhum nome de modelo deve existir no código (src/). Passo de cadeia = 'provedor:modelo:esforço'. Modelos com 'placeholder': true ainda não foram vistos em 'agy models' (rode npm run upgrade:pro depois de assinar o Pro).",
+  "efforts": ["low", "medium", "high", "xhigh", "max"],
+  "providers": {
+    "agy": { "kind": "cli", "bin": "agy", "minVersion": "1.5.22", "enabled": true },
+    "claude": { "kind": "claude-code", "bin": "claude", "enabled": true },
+    "gemini-api": {
+      "kind": "http",
+      "enabled": false,
+      "envKey": "GEMINI_API_KEY",
+      "baseUrl": "https://generativelanguage.googleapis.com/v1beta",
+      "_ajuda": "Fallback futuro e oficial (API key do Google AI Studio). Para ligar: enabled=true, defina GEMINI_API_KEY e preencha 'arg' do modelo gemini-api:flash."
+    }
+  },
+  "quotaGroups": {
+    "agy:gemini": { "provider": "agy", "usageGroup": "Gemini Models", "label": "Gemini (agy)" },
+    "agy:third-party": { "provider": "agy", "usageGroup": "Claude and GPT Models", "label": "Claude/GPT via agy (Pro)" },
+    "claude:sub": { "provider": "claude", "label": "Assinatura Claude" },
+    "gemini-api:key": { "provider": "gemini-api", "label": "Gemini API key" }
+  },
+  "models": {
+    "agy:hydrogen": {
+      "provider": "agy",
+      "quotaGroup": "agy:gemini",
+      "arg": "gemini-4-hydrogen-{effort}",
+      "match": "^gemini-(\\d+(?:\\.\\d+)?)-hydrogen-{effort}$",
+      "plans": ["free", "plus", "pro", "ultra"],
+      "efforts": ["low", "medium", "high", "xhigh"],
+      "strength": 2,
+      "costWeight": 1
+    },
+    "agy:neon": {
+      "provider": "agy",
+      "quotaGroup": "agy:gemini",
+      "arg": "gemini-4-neon-{effort}",
+      "match": "^gemini-(\\d+(?:\\.\\d+)?)-neon-{effort}$",
+      "plans": ["pro", "ultra"],
+      "efforts": ["low", "medium", "high", "xhigh"],
+      "strength": 3,
+      "costWeight": 2,
+      "placeholder": true
+    },
+    "agy:carbon": {
+      "provider": "agy",
+      "quotaGroup": "agy:gemini",
+      "arg": "gemini-4-carbon-{effort}",
+      "match": "^gemini-(\\d+(?:\\.\\d+)?)-carbon-{effort}$",
+      "plans": ["pro", "ultra"],
+      "efforts": ["low", "medium", "high", "xhigh"],
+      "strength": 4,
+      "costWeight": 4,
+      "placeholder": true
+    },
+    "claude:haiku": { "provider": "claude", "quotaGroup": "claude:sub", "arg": "haiku", "plans": ["pro", "max", "ultra"], "strength": 2, "costWeight": 1, "subagent": "yzzy:scout" },
+    "claude:sonnet": { "provider": "claude", "quotaGroup": "claude:sub", "arg": "sonnet", "plans": ["pro", "max", "ultra"], "strength": 3, "costWeight": 3, "subagent": "yzzy:builder" },
+    "claude:opus": { "provider": "claude", "quotaGroup": "claude:sub", "arg": "opus", "plans": ["pro", "max", "ultra"], "strength": 5, "costWeight": 5 },
+    "claude:fable": { "provider": "claude", "quotaGroup": "claude:sub", "arg": "fable", "plans": ["max", "ultra"], "strength": 6, "costWeight": 8, "confirm": true },
+    "gemini-api:flash": { "provider": "gemini-api", "quotaGroup": "gemini-api:key", "arg": "", "plans": ["*"], "strength": 2, "costWeight": 1, "enabled": false }
+  },
+  "aliases": {
+    "agy": "agy:hydrogen",
+    "gemini": "agy:hydrogen",
+    "hydrogen": "agy:hydrogen",
+    "neon": "agy:neon",
+    "carbon": "agy:carbon",
+    "haiku": "claude:haiku",
+    "sonnet": "claude:sonnet",
+    "opus": "claude:opus",
+    "fable": "claude:fable"
+  },
+  "tiers": {
+    "light": ["agy:hydrogen:low", "agy:hydrogen:medium", "gemini-api:flash:low", "claude:haiku:low"],
+    "web": ["agy:hydrogen:low", "agy:hydrogen:medium", "claude:haiku:low"],
+    "medium": ["agy:hydrogen:medium", "claude:sonnet:medium", "agy:hydrogen:high"],
+    "review": ["agy:hydrogen:high", "claude:sonnet:high"],
+    "heavy": ["claude:opus:high", "claude:sonnet:high"]
+  },
+  "ladder": ["claude:haiku", "claude:sonnet", "claude:opus", "claude:fable"],
+  "claudeFallback": { "light": "claude:haiku", "web": "claude:haiku", "medium": "claude:sonnet", "review": "claude:sonnet", "heavy": "claude:opus" }
+}

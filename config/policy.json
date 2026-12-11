@@ -1,0 +1,93 @@
+{
+  "_ajuda": "Regras de classificação e roteamento (custo zero de token). Ordem das regras importa: a primeira que casar vence. \\b nas pontas vira lookaround Unicode (acentos funcionam).",
+  "classifier": {
+    "rules": [
+      { "id": "review", "cat": "review", "re": "\\b(revis(e|ar|ão)|review|code.?review|audite|auditoria)\\b", "why": "pede revisão" },
+      { "id": "debug", "cat": "debug", "re": "\\b(bug|erro|error|exception|stack ?trace|n[ãa]o funciona|quebrou|falha|crash|debug|depur)", "why": "fala de erro/bug" },
+      { "id": "plan", "cat": "plan", "re": "\\b(planej|plano|arquitet|projete|design de sistema|estrat[ée]gia|roadmap|decis[ãa]o t[ée]cnica|trade-?off)", "why": "pede planejamento/arquitetura" },
+      { "id": "web", "cat": "web", "re": "\\b(pesquise na (web|internet)|busque na (web|internet)|na internet|documenta[çc][ãa]o oficial|[úu]ltima vers[ãa]o|changelog d[eo]|web ?search|google)\\b", "why": "busca na web" },
+      { "id": "ui", "cat": "ui", "re": "\\b(ui|ux|interface|layout|tela|css|tailwind|componente visual|frontend|front-end|design|bot[ãa]o|tema)\\b", "why": "trabalho de interface" },
+      { "id": "docs", "cat": "docs", "re": "\\b(document(e|a[çc][ãa]o)|readme|coment[áa]rios?|docstring|changelog)\\b", "why": "documentação" },
+      { "id": "boilerplate", "cat": "boilerplate", "re": "\\b(boilerplate|scaffold|esqueleto|template|teste.? unit[áa]rio|unit test|gere (os )?testes|crie (um )?script|gere (um )?script|formate|formata[çc][ãa]o)", "why": "boilerplate/testes/script" },
+      { "id": "longcontext", "cat": "longcontext", "re": "\\b(todo o (projeto|reposit[óo]rio|c[óo]digo)|codebase inteira|repo inteiro|todos os arquivos|whole repo|hist[óo]rico do git|git log|arqueologia)", "why": "contexto muito grande" },
+      { "id": "search", "cat": "search", "re": "\\b(onde (est[áa]|fica)|encontre|procure|busque|liste|localize|find|grep|search|explique (o )?(c[óo]digo|arquivo)|o que faz|resuma|leia)\\b", "why": "busca/leitura" }
+    ],
+    "defaultCategory": "implement",
+    "baseComplexity": { "search": 1, "web": 1, "boilerplate": 1, "docs": 1, "ui": 2, "implement": 2, "review": 3, "debug": 3, "plan": 3, "longcontext": 3, "consult": 3 },
+    "modifiers": [
+      { "id": "trivial", "re": "\\b(renomei|typo|erro de digita|ajuste (simples|r[áa]pido)|pequen[oa]|uma linha|trivial)", "delta": -1, "why": "tarefa trivial (-1)" },
+      { "id": "heavy", "re": "\\b(refator|migra(r|[çc][ãa]o)|reescrev|arquitet|todo o (projeto|sistema)|sistema inteiro|performance|concorr[êe]ncia|seguran[çc]a|multi.?arquivo|end-to-end|do zero)", "delta": 1, "why": "escopo pesado (+1)" },
+      { "id": "risky", "re": "\\b(produ[çc][ãa]o|deploy|apague|delete|drop table|rm -rf|segredo|senha|token|pagamento|auth|credencia)", "delta": 1, "why": "risco alto (+1)", "risk": "high" }
+    ],
+    "longPromptChars": 1500
+  },
+  "categories": {
+    "search": { "mode": "read", "tiers": { "low": "light", "mid": "light", "high": "medium" } },
+    "web": { "mode": "read", "tiers": { "low": "web", "mid": "web", "high": "medium" } },
+    "boilerplate": { "mode": "write", "tiers": { "low": "light", "mid": "medium", "high": "medium" } },
+    "docs": { "mode": "write", "tiers": { "low": "light", "mid": "light", "high": "medium" } },
+    "ui": { "mode": "write", "tiers": { "low": "medium", "mid": "medium", "high": "heavy" }, "prefer": "claude" },
+    "implement": { "mode": "write", "tiers": { "low": "light", "mid": "medium", "high": "heavy" } },
+    "plan": { "mode": "read", "tiers": { "low": "medium", "mid": "heavy", "high": "heavy" } },
+    "debug": { "mode": "read", "tiers": { "low": "medium", "mid": "medium", "high": "heavy" } },
+    "review": { "mode": "read", "tiers": { "low": "review", "mid": "review", "high": "review" } },
+    "longcontext": { "mode": "read", "tiers": { "low": "light", "mid": "medium", "high": "medium" }, "prefer": "agy" },
+    "consult": { "mode": "read", "tiers": { "low": "review", "mid": "review", "high": "review" } }
+  },
+  "neverDelegate": {
+    "re": "\\b(senha|password|segredo|secret|api.?key|token de acesso|credencia|deploy|produ[çc][ãa]o|drop table|migra[çc][ãa]o de (banco|dados)|force.?push)",
+    "why": "envolve segredo/deploy/ação irreversível: fica no Claude"
+  },
+  "hints": {
+    "mode": "hint",
+    "minPromptChars": 25,
+    "maxChars": 320
+  },
+  "outputBudget": {
+    "maxReturnChars": 6000,
+    "headRatio": 0.6,
+    "charsPerToken": 3.5
+  },
+  "limits": { "maxRetries": 1, "maxEscalations": 2, "planMinComplexity": 4 },
+  "timeoutMinutes": { "run": 20, "verify": 10 },
+  "toolProfiles": {
+    "_ajuda": "Ferramentas liberadas no 'claude -p' (modo yzzy run). Menos ferramentas = menos tokens por chamada.",
+    "read": "Read,Grep,Glob",
+    "code": "Read,Grep,Glob,Edit,Write,Bash,PowerShell"
+  },
+  "agySettings": {
+    "_ajuda": "Settings efêmeros passados com --settings. Testado no agy 1.5.25: deny vence allow; comando fora do allow é negado em silêncio e pode encerrar o turno.",
+    "read": { "agentMode": "", "allowNonWorkspaceAccess": false, "permissions": { "allow": [], "deny": ["write_file(*)", "edit_file(*)", "command(*)"] } },
+    "write": { "agentMode": "accept-edits", "allowNonWorkspaceAccess": false, "permissions": { "allow": [], "deny": ["command(*)"] } },
+    "writeAllowCommands": []
+  },
+  "protectedPaths": ["package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lockb", "tsconfig*.json", ".github/**", "**/*.test.*", "**/*.spec.*", "test/**", "tests/**", ".claude/**", ".gemini/**"],
+  "digestSchema": {
+    "type": "object",
+    "properties": {
+      "summary": { "type": "string", "description": "Resumo em até 8 linhas, direto ao ponto." },
+      "findings": { "type": "array", "items": { "type": "string" }, "description": "Achados objetivos, cada um com caminho:linha quando houver." },
+      "files_changed": { "type": "array", "items": { "type": "string" } },
+      "confidence": { "type": "string", "enum": ["low", "medium", "high"] },
+      "full_report": { "type": "string", "description": "Relatório completo (pode ser longo)." }
+    },
+    "required": ["summary", "findings", "files_changed", "confidence"]
+  },
+  "consultSchema": {
+    "type": "object",
+    "properties": {
+      "stance": { "type": "string", "enum": ["propose", "critique", "agreed"] },
+      "summary": { "type": "string" },
+      "points": { "type": "array", "items": { "type": "string" } },
+      "remaining_changes": { "type": "array", "items": { "type": "string" } },
+      "confidence": { "type": "string", "enum": ["low", "medium", "high"] }
+    },
+    "required": ["stance", "summary", "points", "remaining_changes"]
+  },
+  "brief": {
+    "readRules": "REGRAS: tarefa SOMENTE LEITURA. Não crie, edite nem apague arquivos e não rode comandos. Leia os arquivos você mesmo com suas ferramentas.",
+    "writeRules": "REGRAS: você está num worktree git isolado. Edite apenas o necessário para a tarefa. Não faça commit. Não altere configuração de build/testes/dependências a menos que a tarefa peça.",
+    "outputContract": "CONTRATO DE SAÍDA: devolva achados compactos com caminho:linha; não cole arquivos inteiros nem logs longos. Coloque detalhes extensos em full_report.",
+    "consultRules": "Você é um revisor independente. Investigue o repositório antes de opinar. Responda ponto a ponto, nunca concorde por educação; use stance=agreed somente se não restar nenhuma mudança necessária."
+  }
+}

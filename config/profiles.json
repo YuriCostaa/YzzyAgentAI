@@ -1,0 +1,49 @@
+{
+  "_ajuda": "Perfis de plano. Troque 'active' (ou use a env YZZY_PROFILE). 'delegateTiers' = tiers que podem ir para o agy; 'reserve' = fração mínima de cota agy restante para delegar aquele tier; 'effortCap' = esforço máximo do agy sem override; 'tierOverrides' substitui a cadeia do catálogo só neste perfil.",
+  "active": "plus",
+  "profiles": {
+    "free": {
+      "description": "Sem assinatura Google (cota agy pequena): só tarefas leves vão para o Gemini.",
+      "plans": { "agy": "free", "claude": "pro" },
+      "maxParallelAgy": 1,
+      "delegateTiers": ["light", "web"],
+      "reserve": { "light": 0.15, "web": 0.15, "medium": 1, "review": 1, "heavy": 1 },
+      "effortCap": "medium",
+      "printTimeoutSec": { "read": 240, "write": 480 },
+      "syncWaitSec": 110,
+      "cooldownMinutes": { "agy": 60, "claude": 300, "gemini-api": 10 },
+      "claudeBusyPct": 90,
+      "tierOverrides": {}
+    },
+    "plus": {
+      "description": "Google AI Plus (ATUAL): leves e médias vão para o Hydrogen com esforço contido; heavy fica no Opus.",
+      "plans": { "agy": "plus", "claude": "pro" },
+      "maxParallelAgy": 2,
+      "delegateTiers": ["light", "web", "medium", "review"],
+      "reserve": { "light": 0.1, "web": 0.1, "medium": 0.35, "review": 0.25, "heavy": 1 },
+      "effortCap": "high",
+      "printTimeoutSec": { "read": 300, "write": 900 },
+      "syncWaitSec": 110,
+      "cooldownMinutes": { "agy": 60, "claude": 300, "gemini-api": 10 },
+      "claudeBusyPct": 90,
+      "tierOverrides": {}
+    },
+    "pro": {
+      "description": "Google AI Pro (PRONTO, desligado): mais paralelismo; médias/review/rascunhos pesados vão para os Gemini mais fortes, poupando ainda mais o Claude.",
+      "plans": { "agy": "pro", "claude": "pro" },
+      "maxParallelAgy": 4,
+      "delegateTiers": ["light", "web", "medium", "review", "heavy"],
+      "reserve": { "light": 0.05, "web": 0.05, "medium": 0.15, "review": 0.15, "heavy": 0.3 },
+      "effortCap": "xhigh",
+      "printTimeoutSec": { "read": 420, "write": 1200 },
+      "syncWaitSec": 110,
+      "cooldownMinutes": { "agy": 30, "claude": 300, "gemini-api": 10 },
+      "claudeBusyPct": 85,
+      "tierOverrides": {
+        "medium": ["agy:neon:medium", "agy:hydrogen:high", "claude:sonnet:medium"],
+        "review": ["agy:carbon:high", "agy:neon:high", "agy:hydrogen:high", "claude:sonnet:high"],
+        "heavy": ["claude:opus:high", "agy:carbon:xhigh", "claude:sonnet:high"]
+      }
+    }
+  }
+}

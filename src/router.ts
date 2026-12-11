@@ -1,26 +1,45 @@
-import type { Availability, Bucket, Category, Provider, RoutingConfig, Step } from './types.ts';
+import type { Availability, Bucket, Category, Cfg, Provider, QuotaInfo, Step, Tier } from './types.ts';
 
 export function bucketOf(complexity: number): Bucket {
   return complexity <= 2 ? 'low' : complexity === 3 ? 'mid' : 'high';
 }
 
-export function parseStep(spec: string, cfg: RoutingConfig): Step {
+export function tierFor(category: Category, complexity: number, cfg: Cfg): Tier {
+  const def = cfg.policy.categories[category];
+  if (!def) throw new Error(`categoria sem política: ${category}`);
+  return def.tiers[bucketOf(complexity)];
+}
+
+export function parseStep(spec: string, cfg: Cfg): Step {
   const [p, m, effort = 'medium'] = spec.split(':');
   const key = `${p}:${m}`;
-  const def = cfg.models[key];
-  if (!def) throw new Error(`Modelo desconhecido na config: ${key}`);
+  const def = cfg.catalog.models[key];
+  if (!def) throw new Error(`Modelo desconhecido no catálogo: ${key}`);
   return { key, provider: def.provider, effort };
 }
 
-export function chainFor(category: Category, complexity: number, cfg: RoutingConfig): Step[] {
-  const specs = cfg.categories[category]?.[bucketOf(complexity)];
-  if (!specs) throw new Error(`Sem cadeia para ${category}/${bucketOf(complexity)}`);
+/** Cadeia de prioridade do tier: override do perfil ativo ou a do catálogo. */
+export function chainForTier(tier: Tier, cfg: Cfg): Step[] {
+  const specs = cfg.profile.tierOverrides?.[tier] ?? cfg.catalog.tiers[tier];
   return specs.map((s) => parseStep(s, cfg));
 }
 
-/** Argumento final de --model para o CLI. */
-export function modelArg(step: Step, cfg: RoutingConfig): string {
-  return cfg.models[step.key].arg.replace('{effort}', step.effort);
+const effortRank = (cfg: Cfg, e: string) => cfg.catalog.efforts.indexOf(e);
+
+/** Escolhe o id real: o template do catálogo ou, se houver 'match', a versão mais nova listada em `agy models`. */
+export function modelArg(step: Step, cfg: Cfg, avail?: Availability | null): string {
+  const def = cfg.catalog.models[step.key];
+  const fallback = def.arg.replace('{effort}', step.effort);
+  if (step.provider !== 'agy' || !def.match || !avail?.agyModels) return fallback;
+  const re = new RegExp(def.match.replace('{effort}', step.effort.replace(/[^\w-]/g, '')));
+  let best: { id: string; ver: number } | null = null;
+  for (const id of avail.agyModels) {
+    const m = id.match(re);
+    if (!m) continue;
+    const ver = Number(m[1] ?? 0);
+    if (!best || ver > best.ver) best = { id, ver };
+  }
+  return best?.id ?? fallback;
 }
 
 export interface Skip {
@@ -29,27 +48,61 @@ export interface Skip {
 }
 
 export interface Ctx {
-  cfg: RoutingConfig;
+  cfg: Cfg;
   avail: Availability;
-  cooling: Map<Provider, { until: number; reason: string }>;
+  /** pausas por provedor, grupo de cota ou modelo */
+  cooling: Map<string, { until: number; reason: string }>;
+  /** cota restante por grupo (chave do catálogo) */
+  quota?: Map<string, QuotaInfo>;
+  tier?: Tier;
   allowConfirm?: boolean;
+  /** override manual: ignora reserva/cap/pausa, nunca plano */
+  forced?: boolean;
 }
 
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+
 export function unavailableReason(step: Step, ctx: Ctx): string | null {
-  const def = ctx.cfg.models[step.key];
-  const plan = ctx.cfg.plans[step.provider];
-  if (!ctx.avail.installed[step.provider]) return `CLI ${step.provider} não instalado`;
-  if (!def.plans.includes(plan)) return `exige plano ${def.plans.join('/')} (você: ${plan})`;
+  const { cfg } = ctx;
+  const def = cfg.catalog.models[step.key];
+  const prov = cfg.catalog.providers[step.provider];
+  if (!prov || prov.enabled === false) return `provedor ${step.provider} desligado no catálogo`;
+  if (def.enabled === false) return `modelo ${step.key} desligado no catálogo`;
+  if (!ctx.avail.installed[step.provider])
+    return step.provider === 'gemini-api' ? `variável ${prov.envKey} não definida` : `CLI ${step.provider} não instalado`;
+  const plan = cfg.profile.plans[step.provider];
+  if (!def.plans.includes('*') && !def.plans.includes(plan)) return `exige plano ${def.plans.join('/')} (perfil ${cfg.profileName}: ${plan})`;
   if (def.confirm && !ctx.allowConfirm) return 'pode gastar créditos extras: use --yes para permitir';
-  const cd = ctx.cooling.get(step.provider);
-  if (cd) return `em pausa até ${new Date(cd.until).toLocaleTimeString('pt-BR')} (${cd.reason})`;
-  if (step.provider === 'agy' && ctx.avail.agyModels && !ctx.avail.agyModels.has(modelArg(step, ctx.cfg)))
-    return `modelo ${modelArg(step, ctx.cfg)} não aparece em 'agy models'`;
+  if (step.provider !== 'claude' && ctx.tier && !ctx.forced && !cfg.profile.delegateTiers.includes(ctx.tier))
+    return `perfil ${cfg.profileName} não delega o tier ${ctx.tier} para ${step.provider}`;
+  if (step.provider === 'agy' && !ctx.forced && effortRank(cfg, step.effort) > effortRank(cfg, cfg.profile.effortCap))
+    return `esforço ${step.effort} acima do teto do perfil (${cfg.profile.effortCap})`;
+  if (!ctx.forced) {
+    for (const k of [step.key, def.quotaGroup, step.provider]) {
+      const cd = ctx.cooling.get(k);
+      if (cd) return `em pausa até ${new Date(cd.until).toLocaleString('pt-BR')} (${cd.reason})`;
+    }
+    const q = ctx.quota?.get(def.quotaGroup);
+    if (q && step.provider !== 'claude' && ctx.tier) {
+      const min = cfg.profile.reserve[ctx.tier] ?? 0;
+      if (q.remaining < min) return `cota ${cfg.catalog.quotaGroups[def.quotaGroup]?.label ?? def.quotaGroup} em ${pct(q.remaining)} < reserva ${pct(min)} do tier ${ctx.tier}`;
+    }
+  }
+  if (step.provider === 'agy' && ctx.avail.agyModels) {
+    const id = modelArg(step, cfg, ctx.avail);
+    if (!ctx.avail.agyModels.has(id)) return `modelo ${id} não aparece em 'agy models'${def.placeholder ? ' (placeholder do catálogo)' : ''}`;
+  }
   return null;
 }
 
-/** Filtra a cadeia pelo que realmente está disponível; devolve também o motivo de cada descarte. */
-export function resolveChain(chain: Step[], ctx: Ctx, opts: { avoidProvider?: Provider } = {}): { usable: Step[]; skipped: Skip[] } {
+/** Claude perto do limite (dado vindo da statusline): preferir o agy. */
+export function claudeBusy(ctx: Ctx): boolean {
+  const q = ctx.quota?.get('claude:sub');
+  return !!q && 1 - q.remaining >= ctx.cfg.profile.claudeBusyPct / 100;
+}
+
+/** Filtra a cadeia pelo que realmente está disponível e aplica preferências; devolve os descartes com motivo. */
+export function resolveChain(chain: Step[], ctx: Ctx, opts: { prefer?: Provider; avoidProvider?: Provider } = {}): { usable: Step[]; skipped: Skip[] } {
   const usable: Step[] = [];
   const skipped: Skip[] = [];
   for (const s of chain) {
@@ -57,18 +110,24 @@ export function resolveChain(chain: Step[], ctx: Ctx, opts: { avoidProvider?: Pr
     if (why) skipped.push({ step: s, reason: why });
     else usable.push(s);
   }
-  if (opts.avoidProvider) {
-    // revisão cruzada: prefere outro provedor que o autor, mas mantém o resto como reserva
-    usable.sort((a, b) => Number(a.provider === opts.avoidProvider) - Number(b.provider === opts.avoidProvider));
-  }
+  const prefer = claudeBusy(ctx) ? 'agy' : opts.prefer;
+  const score = (s: Step) => (opts.avoidProvider && s.provider === opts.avoidProvider ? 2 : 0) + (prefer && s.provider !== prefer ? 1 : 0);
+  usable.sort((a, b) => score(a) - score(b)); // sort estável: mantém a ordem do catálogo no empate
   return { usable, skipped };
 }
 
-/** Passos acima do último modelo Claude da cadeia, para escalonar quando a qualidade falha. */
-export function ladderAbove(chain: Step[], cfg: RoutingConfig): Step[] {
+/** Modelos Claude acima do mais forte da cadeia, para escalonar quando a qualidade falha. */
+export function ladderAbove(chain: Step[], cfg: Cfg): Step[] {
   let top = -1;
-  for (const s of chain) top = Math.max(top, cfg.ladder.indexOf(s.key));
-  return cfg.ladder.slice(top + 1).map((key) => ({ key, provider: cfg.models[key].provider, effort: 'high' }));
+  for (const s of chain) top = Math.max(top, cfg.catalog.ladder.indexOf(s.key));
+  return cfg.catalog.ladder.slice(top + 1).map((key) => ({ key, provider: cfg.catalog.models[key].provider, effort: 'high' }));
+}
+
+/** Passo Claude de fallback para o tier (vira instrução de subagente no MCP). */
+export function claudeFallbackFor(tier: Tier, cfg: Cfg): { key: string; alias: string; subagent?: string } {
+  const key = cfg.catalog.claudeFallback[tier];
+  const def = cfg.catalog.models[key];
+  return { key, alias: def.arg, subagent: def.subagent };
 }
 
 export const label = (s: Step) => `${s.key}@${s.effort}`;
