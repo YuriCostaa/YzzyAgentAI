@@ -28,18 +28,29 @@ export function chainForTier(tier: Tier, cfg: Cfg): Step[] {
 
 const effortRank = (cfg: Cfg, e: string) => cfg.catalog.efforts.indexOf(e);
 
+/** Compara versões capturadas no 'match' ("4", "4.5", "5-5"): por partes numéricas. */
+export function cmpVersion(a: string, b: string): number {
+  const pa = a.split(/[.-]/).map(Number);
+  const pb = b.split(/[.-]/).map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d) return d;
+  }
+  return 0;
+}
+
 /** Escolhe o id real: o template do catálogo ou, se houver 'match', a versão mais nova listada em `agy models`. */
 export function modelArg(step: Step, cfg: Cfg, avail?: Availability | null): string {
   const def = cfg.catalog.models[step.key];
   const fallback = def.arg.replace('{effort}', step.effort);
   if (step.provider !== 'agy' || !def.match || !avail?.agyModels) return fallback;
   const re = new RegExp(def.match.replace('{effort}', step.effort.replace(/[^\w-]/g, '')));
-  let best: { id: string; ver: number } | null = null;
+  let best: { id: string; ver: string } | null = null;
   for (const id of avail.agyModels) {
     const m = id.match(re);
     if (!m) continue;
-    const ver = Number(m[1] ?? 0);
-    if (!best || ver > best.ver) best = { id, ver };
+    const ver = m[1] ?? '0'; // match sem grupo de versão (id fixo) casa uma vez só
+    if (!best || cmpVersion(ver, best.ver) > 0) best = { id, ver };
   }
   return best?.id ?? fallback;
 }
