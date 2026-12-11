@@ -19,7 +19,7 @@ async function main() {
       rl ? `Claude 5h ${rl.fiveHour ?? '?'}%/7d ${rl.sevenDay ?? '?'}%` : '',
       `poupado hoje ~${saved >= 1000 ? `${Math.round(saved / 100) / 10}k` : saved}`,
       last ? `último: ${String(last.model).split(':').pop()}${last.status !== 'ok' ? `[${last.status}]` : ''}` : '',
-      input?.model?.display_name ? `· ${input.model.display_name}` : '',
+      input?.model?.display_name ?? '',
     ].filter(Boolean);
     process.stdout.write(parts.join(' · '));
   } finally {

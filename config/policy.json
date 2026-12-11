@@ -33,6 +33,12 @@
         "why": "busca na web"
       },
       {
+        "id": "question",
+        "cat": "search",
+        "re": "^\\s*(onde|como|qual|quais|o que|por ?qu[eê]|quem|quando|existe|h[áa] algum)(?![\\p{L}\\p{N}_])[^\\n]*\\?",
+        "why": "pergunta (resposta, não edição)"
+      },
+      {
         "id": "ui",
         "cat": "ui",
         "re": "\\b(ui|ux|interface|layout|tela|css|tailwind|componente visual|frontend|front-end|design|bot[ãa]o|tema)\\b",
