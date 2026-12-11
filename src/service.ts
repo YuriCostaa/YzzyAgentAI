@@ -358,7 +358,15 @@ async function runJob(a: JobArgs): Promise<ToolOut> {
   trace(cfg, ledger, { type: 'result', job: id, model: header.modelo, saved, returnedChars: body.length, violation, files: diffInfo?.files });
 
   const consult = dec.category === 'consult';
-  const instruction = a.mode === 'write'
+  const emptyWrite = a.mode === 'write' && !diffInfo?.files.length;
+  if (emptyWrite && job.worktree && a.repo) {
+    // nada mudou: o worktree não serve para nada (e não há o que aplicar)
+    await removeWorktree(a.repo, job.worktree).catch(() => {});
+    job.worktree = null as any;
+  }
+  const instruction = emptyWrite
+    ? `Nenhum arquivo foi alterado (worktree descartado). Use o digest; relatório completo: yzzy_job action=read job_id=${id}.`
+    : a.mode === 'write'
     ? `Revise o patch (yzzy_job action=read job_id=${id} part=patch, ou git -C "${job.worktree}" diff), rode os testes no worktree "${job.worktree}". Depois: yzzy_job action=land job_id=${id} (aplica na sua árvore SEM commit) ou action=discard. Para pedir ajustes: yzzy_job action=follow_up job_id=${id} message="...".`
     : consult
       ? `Compare com sua própria análise ponto a ponto. Se discordar, responda com yzzy_job action=follow_up job_id=${id} message="<sua crítica>". Convergiu quando stance=agreed e sem mudanças pendentes.`
