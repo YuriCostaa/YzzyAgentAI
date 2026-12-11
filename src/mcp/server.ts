@@ -111,7 +111,7 @@ async function handle(msg: any): Promise<void> {
             protocolVersion: params?.protocolVersion ?? '2025-06-18',
             capabilities: { tools: { listChanged: false } },
             serverInfo: { name: 'yzzy', version: '2.0.0' },
-            instructions: 'Roteador Claude+Antigravity. Delegue leitura pesada/busca/boilerplate/revisão com yzzy_delegate; o resultado volta como digest curto. Use yzzy_route para ver a decisão sem gastar token.',
+            instructions: 'Roteador Claude+Antigravity em modo proativo. Delegue por padrão buscas, leituras amplas, web, implementações, UI, debug e revisão para yzzy_delegate (usa cotas Gemini + Claude Pro via agy e devolve digest curto), reservando o contexto principal para orquestrar, revisar e aprovar patches.',
           },
         });
       case 'ping':

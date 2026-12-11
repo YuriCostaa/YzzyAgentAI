@@ -25,24 +25,24 @@
       "printTimeoutSec": { "read": 300, "write": 900 },
       "syncWaitSec": 110,
       "cooldownMinutes": { "agy": 60, "claude": 300, "gemini-api": 10 },
-      "claudeBusyPct": 90,
+      "claudeBusyPct": 70,
       "tierOverrides": {}
     },
     "pro": {
-      "description": "Google AI Pro (ATUAL): mais paralelismo; médias/review/rascunhos pesados vão para os Gemini mais fortes, poupando ainda mais o Claude.",
+      "description": "Google AI Pro (ATUAL): prioriza as cotas Antigravity (Gemini + Claude via agy) em todos os tiers, preservando a assinatura Claude sem perder qualidade.",
       "plans": { "agy": "pro", "claude": "pro" },
       "maxParallelAgy": 4,
       "delegateTiers": ["light", "web", "medium", "review", "heavy"],
-      "reserve": { "light": 0.05, "web": 0.05, "medium": 0.15, "review": 0.15, "heavy": 0.3 },
+      "reserve": { "light": 0.05, "web": 0.05, "medium": 0.1, "review": 0.1, "heavy": 0.15 },
       "effortCap": "xhigh",
       "printTimeoutSec": { "read": 420, "write": 1200 },
       "syncWaitSec": 110,
       "cooldownMinutes": { "agy": 30, "claude": 300, "gemini-api": 10 },
-      "claudeBusyPct": 85,
+      "claudeBusyPct": 55,
       "tierOverrides": {
-        "medium": ["agy:neon:medium", "agy:hydrogen:high", "claude:sonnet:medium"],
-        "review": ["agy:carbon:high", "agy:neon:high", "agy:hydrogen:high", "claude:sonnet:high"],
-        "heavy": ["claude:opus:high", "agy:carbon:high", "claude:sonnet:high"]
+        "medium": ["agy:neon:medium", "agy:sonnet:medium", "agy:hydrogen:high", "claude:sonnet:medium"],
+        "review": ["agy:carbon:high", "agy:sonnet:high", "agy:neon:high", "agy:hydrogen:high", "claude:sonnet:high"],
+        "heavy": ["agy:opus:high", "agy:carbon:high", "claude:opus:high", "claude:sonnet:high"]
       }
     }
   }

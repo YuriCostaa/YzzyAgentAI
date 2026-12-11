@@ -1,21 +1,21 @@
-// Hook SessionStart (startup|resume|compact): política curta + estado de cota (~150 tokens).
-import { readStdin, hookDeps, emit } from './common.ts';
+// Hook SessionStart (startup|resume|compact): política diretiva + estado de cotas (~180 tokens).
+import { readStdin, hookDeps, emit, quotaSnap } from './common.ts';
 import type { Deps } from '../service.ts';
 
 export function sessionContext(d: Deps): string {
-  const q = d.ledger.quota();
-  const fmt = (k: string) => {
-    const v = q.get(k);
-    return v ? `${Math.round(v.remaining * 100)}%` : '?';
-  };
+  const snap = quotaSnap(d);
   const cd = [...d.ledger.cooling().keys()];
   const p = d.cfg.profile;
-  return [
-    `[yzzy] Roteador Claude+Antigravity ativo — perfil ${d.cfg.profileName}; cota agy ${fmt('agy:gemini')}, Claude livre ${fmt('claude:sub')}${cd.length ? `; em pausa: ${cd.join(', ')}` : ''}.`,
-    `Você (Opus) planeja, decide e revisa. Delegue subtarefas INTEIRAS e delimitadas com yzzy_delegate (tiers liberados ao Gemini: ${p.delegateTiers.join(', ')}); consuma só o digest e confira os trechos citados.`,
-    'Não delegue: tarefas minúsculas, segredos/deploy, nada que dependa desta conversa sem explicar no brief. Escrita do agy roda em worktree: revise o patch e rode testes antes de yzzy_job land.',
-    'Se yzzy responder fallback_claude, siga a instrução (subagente barato). Antes de concluir trabalho crítico, considere yzzy_delegate kind=review (revisão cruzada).',
-  ].join('\n');
+  const lines = [
+    `[yzzy] Roteador Claude+Antigravity ATIVO — perfil ${d.cfg.profileName} · ${snap.text}${cd.length ? ` · em pausa: ${cd.join(', ')}` : ''}.`,
+    `REGRA PADRÃO: você é o maestro enxuto (planeja, monta brief autocontido, revisa digest/patch, roda testes e dá land). DELEGUE com yzzy_delegate ANTES de usar Grep/Glob/Read em vários arquivos, WebSearch/WebFetch, subagentes Agent nativos ou implementações inteiras (tiers delegáveis: ${p.delegateTiers.join(', ')}).`,
+    'Escrita do agy roda em worktree isolado: revise o patch (yzzy_job action=read part=patch), rode testes e aplique com yzzy_job action=land. Confira trechos file:line com Read curto (limit<=120). Só faça direto: segredos/deploy ou ajustes triviais de poucas linhas.',
+    'Se yzzy responder fallback_claude, siga a instrução (subagente barato). Antes de concluir mudança crítica, faça revisão cruzada com yzzy_delegate kind=review.',
+  ];
+  if (snap.busy) {
+    lines.unshift(`[yzzy] ⚠ MODO CONSERVAÇÃO CLAUDE ATIVO (Claude livre ${snap.claudePct ?? '?'}%): evite qualquer varredura, pesquisa ou implementação grande no contexto principal — delegue ao agy via yzzy_delegate!`);
+  }
+  return lines.join('\n');
 }
 
 async function main() {

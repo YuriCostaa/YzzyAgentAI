@@ -5,7 +5,7 @@ export const TOOLS = [
   {
     name: 'yzzy_delegate',
     description:
-      'Delega uma subtarefa INTEIRA e bem delimitada ao Gemini (Antigravity) e devolve só um digest curto (saída completa fica em arquivo). Use para: ler/varrer muitos arquivos, grep amplo, busca web, arqueologia git, boilerplate/testes simples, docs, revisão cruzada (kind=review), segunda opinião (kind=consult). Não use para tarefas minúsculas, segredos/deploy, ou o que depende do contexto desta conversa (explique-o no task). mode=write roda num git worktree isolado; você revisa e aplica com yzzy_job.',
+      'Ferramenta PADRÃO para delegar subtarefas ao Antigravity (cotas Gemini + Claude Pro via agy) e receber só um digest compacto (relatório completo em arquivo), preservando a cota da assinatura Claude. Use por padrão para: leitura/varredura de vários arquivos, grep amplo, busca web, arqueologia git, implementações, UI, debug, testes/boilerplate, docs, revisão cruzada (kind=review) e tarefas pesadas no perfil pro. Evite só segredos/deploy ou ajustes de 1-2 linhas. mode=write roda em git worktree isolado; revise e aplique com yzzy_job.',
     inputSchema: {
       type: 'object',
       properties: {
