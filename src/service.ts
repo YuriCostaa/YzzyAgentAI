@@ -237,7 +237,13 @@ async function runJob(a: JobArgs): Promise<ToolOut> {
     }
     runCwd = join(job.worktree, relative(a.repo, a.cwd));
     ledger.upsertJob(job);
-  } else if (a.repo) fp0 = await fingerprint(a.repo);
+  } else if (a.repo) {
+    try {
+      fp0 = await fingerprint(a.repo);
+    } catch (e: any) {
+      a.notes.push(`checagem de somente leitura desativada (${e?.message ?? e})`);
+    }
+  }
 
   const schema = dec.category === 'consult' ? pol.consultSchema : pol.digestSchema;
   const brief = buildBrief({ task: parseOverride(a.input.task, cfg.catalog.aliases).prompt, kind: dec.category, mode: a.mode, paths: a.input.paths, constraints: a.input.constraints }, pol);
@@ -305,7 +311,13 @@ async function runJob(a: JobArgs): Promise<ToolOut> {
     job: id, modelo: used ? modelArg(used, cfg, d.avail) : '-', perfil: cfg.profileName, tier: dec.tier, categoria: dec.category, motivo: dec.policyId, modo: a.mode,
   };
   let violation = false;
-  if (fp0 && a.repo) violation = fp0 !== (await fingerprint(a.repo));
+  if (fp0 && a.repo) {
+    try {
+      violation = fp0 !== (await fingerprint(a.repo));
+    } catch (e: any) {
+      a.notes.push(`não foi possível conferir a árvore após a tarefa (${e?.message ?? e}); rode git status`);
+    }
+  }
   let diffInfo: { files: string[]; stat: string; bytes: number } | null = null;
   let touched: string[] = [];
   if (a.mode === 'write' && job.worktree && job.base) {

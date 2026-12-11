@@ -397,3 +397,15 @@ test('MCP: initialize, tools/list (4 ferramentas), tools/call route e delegate',
     srv.kill();
   }
 });
+
+test('git: fingerprint lança se o git falha e funciona em repo sem commits', async () => {
+  const notRepo = join(TMP, 'nao-repo');
+  mkdirSync(notRepo, { recursive: true });
+  await assert.rejects(fingerprint(notRepo), /git status falhou/);
+  const unborn = join(TMP, 'unborn');
+  mkdirSync(unborn, { recursive: true });
+  spawnSync('git', ['init', '-q'], { cwd: unborn, windowsHide: true });
+  const f0 = await fingerprint(unborn);
+  writeFileSync(join(unborn, 'x.txt'), 'x');
+  assert.notEqual(await fingerprint(unborn), f0);
+});
