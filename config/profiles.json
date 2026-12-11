@@ -1,6 +1,6 @@
 {
   "_ajuda": "Perfis de plano. Troque 'active' (ou use a env YZZY_PROFILE). 'delegateTiers' = tiers que podem ir para o agy; 'reserve' = fração mínima de cota agy restante para delegar aquele tier; 'effortCap' = esforço máximo do agy sem override; 'tierOverrides' substitui a cadeia do catálogo só neste perfil.",
-  "active": "plus",
+  "active": "pro",
   "profiles": {
     "free": {
       "description": "Sem assinatura Google (cota agy pequena): só tarefas leves vão para o Gemini.",
@@ -16,7 +16,7 @@
       "tierOverrides": {}
     },
     "plus": {
-      "description": "Google AI Plus (ATUAL): leves e médias vão para o Hydrogen com esforço contido; heavy fica no Opus.",
+      "description": "Google AI Plus: leves e médias vão para o Hydrogen com esforço contido; heavy fica no Opus.",
       "plans": { "agy": "plus", "claude": "pro" },
       "maxParallelAgy": 2,
       "delegateTiers": ["light", "web", "medium", "review"],
@@ -29,7 +29,7 @@
       "tierOverrides": {}
     },
     "pro": {
-      "description": "Google AI Pro (PRONTO, desligado): mais paralelismo; médias/review/rascunhos pesados vão para os Gemini mais fortes, poupando ainda mais o Claude.",
+      "description": "Google AI Pro (ATUAL): mais paralelismo; médias/review/rascunhos pesados vão para os Gemini mais fortes, poupando ainda mais o Claude.",
       "plans": { "agy": "pro", "claude": "pro" },
       "maxParallelAgy": 4,
       "delegateTiers": ["light", "web", "medium", "review", "heavy"],

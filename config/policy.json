@@ -1,5 +1,5 @@
 {
-  "_ajuda": "Regras de classificação e roteamento (custo zero de token). Ordem das regras importa: a primeira que casar vence. \\b nas pontas vira lookaround Unicode (acentos funcionam).",
+  "_ajuda": "Regras de classificação e roteamento (custo zero de token). Em categories.*.tiers, 'trivial' (opcional) vale só para complexidade 1 (typo/rename); sem ele, complexidade 1 usa 'low'. Ordem das regras importa: a primeira que casar vence. \\b nas pontas vira lookaround Unicode (acentos funcionam).",
   "classifier": {
     "rules": [
       {
@@ -145,6 +145,7 @@
     "implement": {
       "mode": "write",
       "tiers": {
+        "trivial": "light",
         "low": "medium",
         "mid": "medium",
         "high": "heavy"

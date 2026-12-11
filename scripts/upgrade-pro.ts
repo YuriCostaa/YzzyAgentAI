@@ -35,8 +35,8 @@ async function main() {
   const groups = parseAgyUsage(u.out);
   if (!groups.length) console.log('  (sem dados — rode `agy` e faça login, ou a assinatura ainda não propagou)');
   for (const g of groups) for (const b of g.buckets) console.log(`  ${g.name} · ${b.window ?? b.id}: ${Math.round(b.remaining * 100)}% (reset ${b.resetAt ?? '?'})`);
-  const known = new Set(Object.values(base.catalog.quotaGroups).map((q) => q.usageGroup).filter(Boolean));
-  const newGroups = groups.filter((g) => !known.has(g.name));
+  const known = new Set(Object.values(base.catalog.quotaGroups).map((q) => q.usageGroup?.toLowerCase()).filter(Boolean));
+  const newGroups = groups.filter((g) => !known.has(g.name.toLowerCase()));
   if (newGroups.length) console.log(`  ! grupos novos sem mapeamento em catalog.json quotaGroups: ${newGroups.map((g) => g.name).join(', ')}`);
 
   console.log('\n== 2. agy models × catálogo ==');

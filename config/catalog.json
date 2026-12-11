@@ -14,7 +14,7 @@
   },
   "quotaGroups": {
     "agy:gemini": { "provider": "agy", "usageGroup": "Gemini Models", "label": "Gemini (agy)" },
-    "agy:third-party": { "provider": "agy", "usageGroup": "Claude and GPT Models", "label": "Claude/GPT via agy (Pro)" },
+    "agy:third-party": { "provider": "agy", "usageGroup": "Claude and GPT models", "label": "Claude/GPT via agy (Pro)" },
     "claude:sub": { "provider": "claude", "label": "Assinatura Claude" },
     "gemini-api:key": { "provider": "gemini-api", "label": "Gemini API key" }
   },
@@ -37,8 +37,7 @@
       "plans": ["pro", "ultra"],
       "efforts": ["low", "medium", "high", "xhigh"],
       "strength": 3,
-      "costWeight": 2,
-      "placeholder": true
+      "costWeight": 2
     },
     "agy:carbon": {
       "provider": "agy",
@@ -48,8 +47,7 @@
       "plans": ["pro", "ultra"],
       "efforts": ["low", "medium", "high", "xhigh"],
       "strength": 4,
-      "costWeight": 4,
-      "placeholder": true
+      "costWeight": 4
     },
     "claude:haiku": { "provider": "claude", "quotaGroup": "claude:sub", "arg": "haiku", "plans": ["pro", "max", "ultra"], "strength": 2, "costWeight": 1, "subagent": "yzzy:scout" },
     "claude:sonnet": { "provider": "claude", "quotaGroup": "claude:sub", "arg": "sonnet", "plans": ["pro", "max", "ultra"], "strength": 3, "costWeight": 3, "subagent": "yzzy:builder" },

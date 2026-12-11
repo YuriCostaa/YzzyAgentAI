@@ -37,11 +37,12 @@ const avail = { installed: { claude: true, agy: true, 'gemini-api': false }, agy
 // ---------------- configuração ----------------
 test('config: carrega os 3 arquivos e valida referências', () => {
   const c = loadConfig();
-  assert.equal(c.profileName, 'plus');
+  const profiles = readJson(join(ROOT, 'config', 'profiles.json'));
+  assert.ok(profiles.profiles[c.profileName], `perfil ativo "${c.profileName}" existe em profiles`);
+  assert.deepEqual(c.profile, profiles.profiles[c.profileName]);
   assert.ok(c.catalog.models['agy:hydrogen']);
   const cat = structuredClone(c.catalog);
   cat.tiers.light = ['agy:naoexiste:low'];
-  const profiles = readJson(join(ROOT, 'config', 'profiles.json'));
   const errs = validate(cat, profiles, c.policy, 'plus');
   assert.ok(errs.some((e: string) => /naoexiste/.test(e)));
   assert.ok(validate(c.catalog, profiles, c.policy, 'inexistente').some((e: string) => /perfil ativo/.test(e)));
@@ -50,6 +51,8 @@ test('config: carrega os 3 arquivos e valida referências', () => {
 test('config: troca de perfil grava com backup e valida', () => {
   const home = join(TMP, 'home-profile');
   cpSync(join(ROOT, 'config'), join(home, 'config'), { recursive: true });
+  const pf = join(home, 'config', 'profiles.json');
+  writeFileSync(pf, JSON.stringify({ ...readJson(pf), active: 'plus' }, null, 2)); // independe do perfil ativo no disco
   const prev = process.env.YZZY_CONFIG_DIR;
   delete process.env.YZZY_CONFIG_DIR;
   const r = setActiveProfile('pro', home);
@@ -145,6 +148,13 @@ test('agy usage --json (formato real) e texto tabulado', () => {
   // grupo novo (ex.: no Pro) aparece como não mapeado em vez de sumir
   const m2 = mapUsage([{ name: 'Novo Grupo', buckets: [{ id: 'x', window: '5h', remaining: 0.5 }] }], loadConfig());
   assert.ok(m2.get('agy:?Novo Grupo')?.unmapped);
+  // grupo de terceiros do Pro: nome com caixa diferente mapeia; reset epoch (1970) vira ausente
+  const pro = parseAgyUsage('{"command":{"data":{"groups":[{"name":"Claude and GPT models","buckets":[{"id":"w","window":"weekly","remaining_fraction":1,"reset_time":"1970-01-01T00:00:00Z"}]}]}}}');
+  assert.equal(pro[0].buckets[0].resetAt, undefined);
+  const m3 = mapUsage(pro, loadConfig());
+  assert.equal(m3.get('agy:third-party')?.unmapped, false);
+  assert.equal(m3.get('agy:third-party')?.resetAt, undefined);
+  assert.equal(parseAgyUsage('X\tWeekly\t50%\t0')[0].buckets[0].resetAt, undefined);
 });
 
 test('agy models: ignora "Fetching..." e pega ids', () => {
@@ -341,7 +351,7 @@ test('route: dry-run explica destino e descartes; tarefas com segredo ficam no C
 });
 
 test('hooks: dica curta para busca; nada para prompt curto/slash; política na sessão', () => {
-  const d = { cfg: loadConfig(), ledger: new Ledger(':memory:'), avail, adapters: {} };
+  const d = { cfg: loadConfig({ profile: 'plus' }), ledger: new Ledger(':memory:'), avail, adapters: {} };
   const h = hintFor('procure onde o ledger grava os cooldowns em todos os arquivos', d as any);
   assert.match(h, /yzzy_delegate kind=/);
   assert.ok(h.length <= d.cfg.policy.hints.maxChars);
@@ -354,7 +364,7 @@ test('hooks: dica curta para busca; nada para prompt curto/slash; política na s
 // ---------------- protocolo MCP (processo real do servidor) ----------------
 test('MCP: initialize, tools/list (4 ferramentas), tools/call route e delegate', async () => {
   const srv = spawn(process.execPath, [join(ROOT, 'src', 'mcp', 'server.ts')], {
-    env: { ...process.env, YZZY_AGY_CMD: FAKE, FAKE_AGY: 'ok', YZZY_DB: join(TMP, 'mcp.sqlite'), CLAUDE_PROJECT_DIR: mkRepo('repo-mcp') },
+    env: { ...process.env, YZZY_PROFILE: 'plus', YZZY_AGY_CMD: FAKE, FAKE_AGY: 'ok', YZZY_DB: join(TMP, 'mcp.sqlite'), CLAUDE_PROJECT_DIR: mkRepo('repo-mcp') },
     stdio: ['pipe', 'pipe', 'pipe'],
     windowsHide: true,
   });

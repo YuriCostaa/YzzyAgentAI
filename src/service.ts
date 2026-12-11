@@ -507,7 +507,7 @@ export async function status(d: Deps, opts: { refresh?: boolean } = {}): Promise
   const savedToday = d.ledger.savedSince(dayStart.getTime());
   const savedWeek = d.ledger.savedSince(Date.now() - 7 * 86400_000);
   const recent = d.ledger.recent(8).filter((r) => r.source === 'mcp' && r.phase !== 'exec');
-  const q = [...quota].map(([k, v]) => `${d.cfg.catalog.quotaGroups[k]?.label ?? k}: ${pctTxt(v.remaining)}${v.resetAt ? ` (reset ${fmtReset(v.resetAt)})` : ''}`);
+  const q = [...quota].map(([k, v]) => `${d.cfg.catalog.quotaGroups[k]?.label ?? k}: ${pctTxt(v.remaining)}${v.resetAt && fmtReset(v.resetAt) ? ` (reset ${fmtReset(v.resetAt)})` : ''}`);
   const lines = [
     `perfil: ${d.cfg.profileName} — ${d.cfg.profile.description}`,
     `cotas: ${q.join(' · ') || 'sem leitura ainda (use refresh)'}`,
@@ -521,8 +521,10 @@ export async function status(d: Deps, opts: { refresh?: boolean } = {}): Promise
 }
 
 /** reset pode vir como ISO (agy) ou epoch em segundos (statusline do Claude). */
-function fmtReset(r: string | number): string {
+function fmtReset(r: string | number): string | undefined {
   const n = Number(r);
   const dt = Number.isFinite(n) && String(r).trim() !== '' ? new Date(n < 1e12 ? n * 1000 : n) : new Date(String(r));
-  return Number.isNaN(dt.getTime()) ? String(r) : dt.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  if (Number.isNaN(dt.getTime())) return String(r);
+  if (dt.getUTCFullYear() < 2000) return undefined; // epoch/vazio: sem reset conhecido
+  return dt.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 }

@@ -59,8 +59,10 @@ export function validate(catalog: Catalog, profiles: { active: string; profiles:
       errs.push(`policy: regex inválida na regra ${r.id}`);
     }
   }
-  for (const [c, def] of Object.entries(policy.categories))
+  for (const [c, def] of Object.entries(policy.categories)) {
     for (const b of ['low', 'mid', 'high'] as const) if (!TIERS.includes(def.tiers?.[b])) errs.push(`policy.categories.${c}.tiers.${b} inválido`);
+    if (def.tiers?.trivial !== undefined && !TIERS.includes(def.tiers.trivial)) errs.push(`policy.categories.${c}.tiers.trivial inválido`);
+  }
   return errs;
 }
 
