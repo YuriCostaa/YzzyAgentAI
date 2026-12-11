@@ -468,10 +468,18 @@ export async function jobAction(input: JobIn, d: Deps, opts: { signal?: AbortSig
     case 'follow_up': {
       if (!j.conversation) return { text: 'este job não tem conversa do agy registrada para retomar', isError: true, data: { status: 'error' } };
       if (!input.message?.trim()) return { text: 'informe message', isError: true, data: { status: 'error' } };
-      const key = Object.entries(d.cfg.catalog.models).find(([, m]) => j.model && new RegExp(m.match?.replace('{effort}', '\\w+') ?? '^$').test(j.model))?.[0];
-      return delegate({ task: input.message, kind: j.kind as Category, mode: j.mode as Mode, cwd: j.cwd, conversation: j.conversation, model: key ? `${key}:${j.model!.split('-').pop()}` : undefined, wait_s: input.wait_s }, d, opts);
+      return delegate({ task: input.message, kind: j.kind as Category, mode: j.mode as Mode, cwd: j.cwd, conversation: j.conversation, model: stepSpecForId(j.model, d.cfg), wait_s: input.wait_s }, d, opts);
     }
   }
+}
+
+/** Id real do agy → 'chave:esforço' do catálogo. Ids sem sufixo de esforço (ex.: orchestrators) usam 'medium'. */
+export function stepSpecForId(id: string | null | undefined, cfg: Cfg): string | undefined {
+  if (!id) return undefined;
+  const key = Object.entries(cfg.catalog.models).find(([, m]) => m.provider === 'agy' && m.match && new RegExp(m.match.replace('{effort}', '\\w+')).test(id))?.[0];
+  if (!key) return undefined;
+  const suffix = id.split('-').pop()!;
+  return `${key}:${cfg.catalog.efforts.includes(suffix) ? suffix : 'medium'}`;
 }
 
 /** Roteamento a seco: mostra a decisão sem gastar token. */

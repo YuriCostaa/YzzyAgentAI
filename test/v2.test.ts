@@ -19,7 +19,8 @@ const { parseResetIn } = await import('../src/proc.ts');
 const { redact, truncateHeadTail, render, estimateSaved, buildBrief } = await import('../src/digest.ts');
 const { fingerprint, createWorktree, worktreeDiff, applyPatch, removeWorktree, protectedTouched, git } = await import('../src/git.ts');
 const { Ledger } = await import('../src/ledger.ts');
-const { delegate, jobAction, route, decideDelegation } = await import('../src/service.ts');
+const { delegate, jobAction, route, decideDelegation, stepSpecForId } = await import('../src/service.ts');
+const { modelArg, cmpVersion } = await import('../src/router.ts');
 const { hintFor } = await import('../src/hooks/prompt-hint.ts');
 const { sessionContext } = await import('../src/hooks/session-start.ts');
 const { parseAgyModels } = await import('../src/probe.ts');
@@ -134,6 +135,35 @@ test('classificação de falhas do agy', () => {
   assert.equal(classifyAgyFailure('internal', '', 3, false), 'error');
   assert.equal(parseResetIn('Resets in 127h10m26s'), ((127 * 60 + 10) * 60 + 26) * 1000);
   assert.equal(parseResetIn('nada'), undefined);
+});
+
+test('modelos extras do Pro: ids sem esforço e Claude via agy resolvem; follow_up não inventa esforço', () => {
+  const pro = loadConfig({ profile: 'pro' });
+  const ids = new Set(['gemini-pro-orchestrator', 'gemini-pro-orchestrator-neon', 'gemini-pro-orchestrator-argon', 'claude-sonnet-5-5-low', 'claude-sonnet-5-5-medium', 'claude-sonnet-5-5-high', 'claude-opus-5-5-medium', 'claude-opus-5-5-high', 'claude-opus-4-9-high', 'gemini-4-neon-medium']);
+  const av = { installed: { claude: true, agy: true, 'gemini-api': false }, agyModels: ids } as any;
+  const step = (key: string, effort = 'medium') => ({ key, provider: 'agy', effort }) as any;
+  assert.equal(modelArg(step('agy:pro-orchestrator'), pro, av), 'gemini-pro-orchestrator');
+  assert.equal(modelArg(step('agy:pro-neon', 'high'), pro, av), 'gemini-pro-orchestrator-neon');
+  assert.equal(modelArg(step('agy:pro-argon'), pro, av), 'gemini-pro-orchestrator-argon');
+  assert.equal(modelArg(step('agy:sonnet', 'low'), pro, av), 'claude-sonnet-5-5-low');
+  assert.equal(modelArg(step('agy:opus', 'high'), pro, av), 'claude-opus-5-5-high'); // 5-5 > 4-9
+  assert.ok(cmpVersion('5-10', '5-9') > 0 && cmpVersion('4.5', '4') > 0 && cmpVersion('4', '4') === 0);
+  assert.equal(stepSpecForId('gemini-pro-orchestrator', pro), 'agy:pro-orchestrator:medium');
+  assert.equal(stepSpecForId('gemini-pro-orchestrator-argon', pro), 'agy:pro-argon:medium');
+  assert.equal(stepSpecForId('claude-sonnet-5-5-high', pro), 'agy:sonnet:high');
+  assert.equal(stepSpecForId('gemini-4-neon-xhigh', pro), 'agy:neon:xhigh');
+  assert.equal(stepSpecForId('modelo-desconhecido', pro), undefined);
+  // @aliases forçam o modelo; a cadeia automática não os usa
+  const d = { cfg: pro, ledger: new Ledger(':memory:'), avail: av, adapters: {} };
+  for (const [a, key] of [['agy-sonnet', 'agy:sonnet'], ['agy-opus', 'agy:opus'], ['orchestrator', 'agy:pro-orchestrator'], ['argon', 'agy:pro-argon'], ['pro-neon', 'agy:pro-neon']]) {
+    const dec = decideDelegation({ task: `@${a} revise o diff` }, d as any, new Map());
+    assert.equal(dec.usable[0]?.key, key, a);
+  }
+  const extras = ['agy:sonnet', 'agy:opus', 'agy:pro-orchestrator', 'agy:pro-neon', 'agy:pro-argon'];
+  for (const p of [pro, loadConfig({ profile: 'plus' })])
+    for (const specs of [...Object.values(p.catalog.tiers), ...Object.values(p.profile.tierOverrides ?? {})])
+      assert.ok(!specs.some((s: string) => extras.some((k) => s.startsWith(`${k}:`))), 'extras fora das cadeias automáticas');
+  d.ledger.close();
 });
 
 test('agy usage --json (formato real) e texto tabulado', () => {

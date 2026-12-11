@@ -42,7 +42,7 @@
       "tierOverrides": {
         "medium": ["agy:neon:medium", "agy:hydrogen:high", "claude:sonnet:medium"],
         "review": ["agy:carbon:high", "agy:neon:high", "agy:hydrogen:high", "claude:sonnet:high"],
-        "heavy": ["claude:opus:high", "agy:carbon:xhigh", "claude:sonnet:high"]
+        "heavy": ["claude:opus:high", "agy:carbon:high", "claude:sonnet:high"]
       }
     }
   }
