@@ -1,0 +1,13 @@
+{
+  "name": "yzzy-agent-ai",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Roteador de agentes: escolhe Claude/Gemini e o modelo certo por tarefa para economizar tokens.",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "yzzy": "node src/cli.ts",
+    "probe": "node src/cli.ts probe",
+    "test": "node --test \"test/**/*.test.ts\""
+  }
+}

@@ -1,0 +1,32 @@
+Quero que você crie/monte para mim um sistema unificado de Orquestração + Roteamento Automático de Modelos que junte o Claude Code (minha assinatura/sessão atual) com o Google Antigravity CLI (`agy`) e seus modelos, somando as duas cotas e economizando o máximo de tokens possível sem perder qualidade.
+
+### Objetivo Principal
+Quero juntar o melhor dos dois mundos em uma única arquitetura coesa:
+1. **Planejamento e Julgamento no Modelo Forte (Claude Opus/Sonnet):**
+   - Você (Opus) analisa o pedido, decide a arquitetura, quebra em subtarefas, escolhe automaticamente qual IA/modelo deve executar cada subtarefa e faz a verificação/review final antes de concluir.
+2. **Roteamento Automático por Tarefa (Economia de Tokens e Cota):**
+   - Classificar cada tarefa/subtarefa por complexidade e contexto antes de executar:
+     - **Nível Leve / Mecânico (leitura de muitos arquivos, grep, busca web, arqueologia de git, boilerplate, geração de testes simples, formatação):** delegar automaticamente para modelos rápidos/econômicos via `agy` (ex.: Gemini Flash / modelos leves do Antigravity), mantendo saídas grandes fora da janela de contexto do Claude.
+     - **Nível Intermediário (implementação padrão, refatorações médias, UI/frontend, scripts):** escolher automaticamente entre Sonnet ou Gemini Pro via `agy` conforme tamanho do contexto e cota disponível.
+     - **Nível Pesado / Crítico (arquitetura, bugs complexos, segurança, planejamento de plano mestre, review final cruzado):** manter no Claude Opus (ou fazer cross-review entre Claude e Antigravity).
+   - **Failover por cota:** Se um grupo de modelos bater o limite/cota, alternar automaticamente para outro modelo/provedor equivalente (ex.: `agy usage` / tratamento de erro de rate limit) sem travar meu trabalho.
+3. **Proteção de Contexto:**
+   - Respostas extensas do `agy` devem ser resumidas/truncadas ou salvas em arquivo antes de voltar para o contexto principal do Claude, evitando "context bloat".
+
+### Pesquisa e Fusão de Projetos Existentes
+Antes de começar a programar do zero, pesquise e analise os seguintes repositórios/projetos open-source existentes no GitHub para extrair e fundir as melhores ideias, padrões e códigos compatíveis:
+- `yuting0624/antigravity-for-claude-code` (políticas de delegação por SDLC, verificação cruzada, hooks)
+- `sshahzaiib/agy-bridge` (MCP bridge, proteção de janela de contexto, failover por cota, truncamento de saída)
+- `simplybychris/antigravity-plugin-cc` (comandos `/agy:*`, wrapper leve para `agy` com seleção de modelo `--model`)
+- `markfulton/claude-antigravity-agents` (skill de orquestração mestre com subagentes em paralelo)
+- `PyModel/antigravity-mcp` (servidor MCP com sessões retomáveis e roteamento)
+- `subamanis/agent-bridge` (consenso/debate bidirecional entre Claude Code e Antigravity quando houver dúvida de arquitetura)
+- `musistudio/claude-code-router` (padrão de roteamento por tipo de chamada: background/think/default)
+
+**Restrição importante de segurança:** NÃO use proxies OAuth não oficiais ou gambiarra de credenciais que violem Termos de Serviço e coloquem minhas contas em risco de banimento. Use a integração oficial/sanctioned via `agy` CLI autenticado + Claude Code (MCP + Plugin/Skills + Hooks/Router).
+
+### Como quero que você trabalhe (passo a passo)
+1. **Diagnóstico do ambiente:** Verifique meu sistema operacional (Windows/PowerShell), versões instaladas (`claude`, `agy`, `node`, `python`, `git`), status de login/uso do `agy` e minhas configurações atuais do Claude Code e Antigravity.
+2. **Benchmark dos projetos de referência:** Clone (em uma pasta temporária) ou inspecione a arquitetura daqueles repositórios acima e me apresente uma tabela curta comparando o que vamos aproveitar de cada um.
+3. **Plano de fusão e arquitetura:** Antes de escrever o código final, me apresente o plano da arquitetura unificada (ex.: Servidor MCP unificado + Roteador automático de complexidade/cota + Plugin/Skill com slash commands e hooks no Claude Code) e peça minha confirmação.
+4. **Implementação, instalação e testes:** Após eu aprovar o plano, implemente o projeto unificado, configure no meu Claude Code (sem quebrar minhas configs existentes), crie um modo de debug/log para eu ver qual modelo foi escolhido em cada tarefa e quantos tokens/cota foram poupados, e rode testes reais validando o roteamento entre Claude e Antigravity.
