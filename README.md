@@ -1,4 +1,8 @@
-# yzzy — Claude Code (Opus) + Antigravity (agy) num só orquestrador
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/banner-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="./assets/banner-light.svg">
+  <img alt="yzzy — Claude Code (Opus) + Antigravity (agy) num só orquestrador" src="./assets/banner-dark.svg" width="100%">
+</picture>
 
 O Opus planeja, decide e revisa; subtarefas delimitadas vão para o Gemini via `agy -p` (CLI oficial, autenticado), com
 roteamento por cota, failover e economia de contexto. Sem proxy, sem credenciais lidas, sem `--dangerously-skip-permissions`.

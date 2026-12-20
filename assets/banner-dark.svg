@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 224" width="880" height="224" role="img" aria-label="YzzyAgentAI">
+  <defs>
+    <linearGradient id="bbg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0E0B16"/>
+      <stop offset="100%" stop-color="#171226"/>
+    </linearGradient>
+    <linearGradient id="blinha" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#A78BFA" stop-opacity="0.95"/>
+      <stop offset="50%" stop-color="#F472B6" stop-opacity="0.6"/>
+      <stop offset="100%" stop-color="#F472B6" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="bglow" cx="90%" cy="8%" r="60%">
+      <stop offset="0%" stop-color="#F472B6" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#F472B6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bglow2" cx="5%" cy="100%" r="55%">
+      <stop offset="0%" stop-color="#A78BFA" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#A78BFA" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="1" y="1" width="878" height="222" rx="16" fill="url(#bbg)" stroke="#2A2140" stroke-width="1"/>
+  <rect x="1" y="1" width="878" height="222" rx="16" fill="url(#bglow)"/>
+  <rect x="1" y="1" width="878" height="222" rx="16" fill="url(#bglow2)"/>
+  <rect x="24" y="1" width="440" height="2" rx="1" fill="url(#blinha)"/>
+
+  <text x="36" y="46" fill="#A78BFA" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="11" font-weight="600" letter-spacing="1.4">CLAUDE CODE  ·  ANTIGRAVITY  ·  MCP</text>
+  <text x="36" y="88" fill="#F5F3FF" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, Helvetica, Arial, sans-serif" font-size="30" font-weight="700" letter-spacing="-0.5">YzzyAgentAI</text>
+  <text x="36" y="118" fill="#A9A3C2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, Helvetica, Arial, sans-serif" font-size="14">Claude Code (Opus) + Antigravity (agy) num só orquestrador, com roteamento por cota, failover e</text>
+  <text x="36" y="138" fill="#A9A3C2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, Helvetica, Arial, sans-serif" font-size="14">economia de contexto.</text>
+  <g transform="translate(36, 172)">
+    <rect width="107" height="30" rx="8" fill="#1D1730" stroke="#2F2549" stroke-width="1"/>
+    <circle cx="14" cy="15" r="3.5" fill="#A78BFA"/>
+    <text x="25" y="19.5" fill="#F5F3FF" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="500">TypeScript</text>
+  </g>
+  <g transform="translate(153, 172)">
+    <rect width="87" height="30" rx="8" fill="#1D1730" stroke="#2F2549" stroke-width="1"/>
+    <circle cx="14" cy="15" r="3.5" fill="#F472B6"/>
+    <text x="25" y="19.5" fill="#F5F3FF" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="500">Node.js</text>
+  </g>
+  <g transform="translate(250, 172)">
+    <rect width="60" height="30" rx="8" fill="#1D1730" stroke="#2F2549" stroke-width="1"/>
+    <circle cx="14" cy="15" r="3.5" fill="#A78BFA"/>
+    <text x="25" y="19.5" fill="#F5F3FF" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="500">MCP</text>
+  </g>
+  <g transform="translate(320, 172)">
+    <rect width="73" height="30" rx="8" fill="#1D1730" stroke="#2F2549" stroke-width="1"/>
+    <circle cx="14" cy="15" r="3.5" fill="#F472B6"/>
+    <text x="25" y="19.5" fill="#F5F3FF" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="500">Hooks</text>
+  </g>
+</svg>
